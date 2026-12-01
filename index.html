@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Friday</title>
 <link rel="manifest" href="manifest.webmanifest">
+<meta name="friday-app" content="1">
 <meta name="theme-color" content="#0a1119">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -239,6 +240,61 @@ function look(kind,q,spoken){
   go();
 }
 
+/* browser control (needs the Friday extension) */
+var EXT={ready:false},pend={};
+addEventListener("message",function(e){
+  if(e.source!==window||e.origin!==location.origin)return;
+  var d=e.data;if(!d||d.src!=="friday-ext")return;
+  if(d.type==="ready")EXT.ready=true;
+  else if(d.type==="res"&&pend[d.id]){pend[d.id](d.res);delete pend[d.id]}
+});
+function ext(cmd){
+  return new Promise(function(res){
+    if(!EXT.ready){res({ok:false,error:"noext"});return}
+    var id=Math.random().toString(36).slice(2),to=setTimeout(function(){delete pend[id];res({ok:false,error:"timeout"})},8000);
+    pend[id]=function(r){clearTimeout(to);res(r||{ok:false})};
+    postMessage({src:"friday-app",type:"cmd",id:id,cmd:cmd},location.origin);
+  });
+}
+var ACT=/^(?:please )?(?:click|press|tap|scroll|type|go back|go forward|new tab|close (?:this|the) tab)\b|\b(?:(?:that|this|the|first|second|third|fourth|fifth|top|\d+(?:st|nd|rd|th)?)\s+(?:link|result|button|video|article)|(?:first|second|third|top) result)\b/;
+var READ=/\b(?:read|summari[sz]e) (?:this|the) page\b|what(?:’|')?s on (?:this|the) page|search (?:this|the) page/;
+function run(cmd,msg,spoken){
+  set("thinking");
+  ext(cmd).then(function(r){
+    if(r.ok){say(msg,spoken);return}
+    if(r.blocked){say("That looks like a purchase or something hard to undo, so I’ll leave it to you.",spoken);return}
+    say(r.error==="timeout"||r.error==="reload"||r.error==="ext"?"The extension didn’t answer. Reload it, then reload this page.":"I can’t reach that tab. Click the website you want first, then ask again.",spoken);
+  });
+}
+function parseAct(t){try{return JSON.parse(String(t).match(/\{[\s\S]*\}/)[0])}catch(e){return{action:"answer",say:String(t||"").slice(0,300)}}}
+function doAct(a,snap,spoken){
+  var ids={},hrefs={},msg=a.say||"Done.";
+  snap.items.forEach(function(i){ids[i.id]=1;if(i.href)hrefs[i.href]=1});
+  if(a.action==="click"&&ids[a.id])run({a:"click",id:a.id},msg,spoken);
+  else if(a.action==="type"&&ids[a.id]&&typeof a.text==="string")run({a:"type",id:a.id,text:a.text},msg,spoken);
+  else if(a.action==="enter")run({a:"enter"},msg,spoken);
+  else if(a.action==="scroll"&&/^(up|down|top|bottom)$/.test(a.dir))run({a:"scroll",dir:a.dir},msg,spoken);
+  else if(a.action==="open"&&hrefs[a.url])run({a:"open",url:a.url,newTab:!!a.newTab},msg,spoken);
+  else if(a.action==="open")say("I can only open links that are on the page.",spoken);
+  else say(a.say||"I’m not sure which one you mean.",spoken);
+}
+function control(o,s,spoken){
+  var m;
+  if(/\bgo back\b/.test(s))return run({a:"back"},"Going back.",spoken);
+  if(/\bgo forward\b/.test(s))return run({a:"forward"},"Going forward.",spoken);
+  if(/^(?:open )?(?:a )?new tab$/.test(s))return run({a:"newtab"},"New tab.",spoken);
+  if(/^close (?:this|the) tab$/.test(s))return run({a:"closetab"},"Closing it.",spoken);
+  if((m=s.match(/\bscroll\b.*?\b(down|up|top|bottom)\b/)))return run({a:"scroll",dir:m[1]},"Scrolling "+m[1]+".",spoken);
+  set("thinking");out.style.opacity=.55;out.textContent="Reading the page…";
+  ext({a:"snapshot"}).then(function(r){
+    if(!r.ok){say("I can’t reach that tab. Click the website you want first, then ask again.",spoken);return}
+    var snap=r.snap;
+    return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:o}],page:snap})})
+      .then(function(x){if(!x.ok)throw 0;return x.json()})
+      .then(function(j){doAct(parseAct(j.reply),snap,spoken)});
+  }).catch(function(){say("My AI link isn’t connected yet.",spoken)});
+}
+
 var jokes=["I would tell you a UDP joke, but you might not get it.","There are 10 kinds of people: those who read binary and those who don’t.","I tried to catch some fog earlier. I mist.","A SQL query walks into a bar, approaches two tables and asks: may I join you?"];
 function calc(s){
   var m=s.replace(/^(what(?:’|')?s|what is|calculate|compute)\s+/,"").trim();
@@ -253,6 +309,8 @@ function greeting(){var h=new Date().getHours();return h<5?"Still up.":h<12?"Goo
 function handle(q,spoken){
   var o=q.trim().replace(/^(hey |ok |okay )?friday[,.!]?\s*/i,""),s=o.toLowerCase().replace(/[?.!]+$/,""),r,m,d=new Date();
   if(!s){say(greeting(),spoken);return}
+  if(ACT.test(s)){if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}control(o,s,spoken);return}
+  if(READ.test(s)&&EXT.ready){control(o,s,spoken);return}
   if(/\b(timers?|reminders?|remind me|alarm)\b/.test(s)){timer(o,spoken);return}
   if(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\b/.test(s)){mail(o,spoken);return}
   if((m=s.match(/^(?:open|go to|pull up|launch|visit)\s+(?:the\s+)?(.+?)(?:\s+(?:website|site|page|app))?$/))){
@@ -324,6 +382,7 @@ if(SR){
 }
 hud.addEventListener("click",function(){try{speechSynthesis.cancel()}catch(e){}});
 
+postMessage({src:"friday-app",type:"ping"},location.origin);
 out.textContent=greeting();
 requestAnimationFrame(frame);
 })();
