@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Friday</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a1119">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Friday">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f7;--ink:#14202b;--dim:#6b7a88;--ring:#2b7fc4;--accent:#2a8a9a;--glow:rgba(43,127,196,.3);--line:#c4d0da;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#0a1119;--ink:#eef7ff;--dim:#7d8ea0;--ring:#a8d8ff;--accent:#5fb7c9;--glow:rgba(168,216,255,.55);--line:#243242;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#0a1119;--ink:#eef7ff;--dim:#7d8ea0;--ring:#a8d8ff;--accent:#5fb7c9;--glow:rgba(168,216,255,.55);--line:#243242;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Jost","Helvetica Neue",Arial,sans-serif;font-weight:300}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;padding:1.5rem;max-width:42rem;margin:0 auto}
+svg{width:min(86vw,400px);height:auto;display:block;overflow:visible;filter:drop-shadow(0 0 4px var(--glow));transition:filter .4s}
+svg.hot{filter:drop-shadow(0 0 10px var(--glow))}
+.ring{fill:none;stroke:var(--ring)}
+.acc{fill:none;stroke:var(--accent)}
+.cut{fill:none;stroke:var(--bg)}
+#out{margin:0;min-height:2.6em;text-align:center;font-size:clamp(1.15rem,3.6vw,1.5rem);font-weight:200;line-height:1.3;letter-spacing:.01em;transition:opacity .18s ease;max-width:30ch}
+#out{max-height:28vh;overflow:auto;scrollbar-width:none}#out a{display:inline-block;margin-top:.5rem;color:var(--ring);font-size:1rem;text-decoration:underline;text-underline-offset:4px}
+.bar{display:flex;align-items:center;gap:.5rem;width:100%;max-width:26rem;border-bottom:1px solid var(--line);transition:border-color .2s}
+.bar:focus-within{border-color:var(--ring)}
+#in{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:1.05rem;padding:.7rem 0}
+#in::placeholder{color:var(--dim)}
+#mic{background:none;border:0;color:var(--dim);cursor:pointer;padding:.5rem;border-radius:50%;display:grid;place-items:center;transition:color .2s}
+#mic:hover{color:var(--ink)}
+#mic:focus-visible,#in:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+#mic.on{color:var(--ring);filter:drop-shadow(0 0 5px var(--glow))}
+#mic[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <svg id="hud" viewBox="0 0 400 400" role="img" aria-label="Friday"></svg>
+  <p id="out" aria-live="polite"></p>
+  <div class="bar">
+    <input id="in" type="text" autocomplete="off" placeholder="Ask Friday" aria-label="Message Friday">
+    <button id="mic" type="button" aria-label="Listen for Friday" aria-pressed="false" title="Always listen for “Friday”" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="filter:none;width:20px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+  </div>
+</main>
+<script>
+(function(){
+var out=document.getElementById("out"),inp=document.getElementById("in"),mic=document.getElementById("mic"),hud=document.getElementById("hud");
+var state="idle",speed=1,tspeed=1,t=0,last=0;
+var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+var R=Math.PI/180;
+
+/* ---- build the HUD ---- */
+function pt(r,a){return[(200+r*Math.cos(a*R)).toFixed(2),(200+r*Math.sin(a*R)).toFixed(2)]}
+function arc(r,a0,a1){var p=pt(r,a0),q=pt(r,a1);return"M"+p[0]+" "+p[1]+"A"+r+" "+r+" 0 "+(((a1-a0)%360)>180?1:0)+" 1 "+q[0]+" "+q[1]}
+function ticks(r0,r1,a0,a1,step,skip){var d="";for(var a=a0;a<=a1;a+=step){if(skip&&skip(a))continue;var p=pt(r0,a),q=pt(r1,a);d+="M"+p[0]+" "+p[1]+"L"+q[0]+" "+q[1]}return d}
+
+var outer=arc(186,-28,172)+arc(186,184,296)+arc(186,324,334);
+var dots="";[300,306,312].forEach(function(a){var p=pt(186,a);dots+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="2.4" fill="var(--ring)"/>'});
+var tk=ticks(164,174,0,359,6,function(a){return(a>-30&&a<-5)||(a>182&&a<196)})+ticks(158,174,0,359,30);
+
+hud.innerHTML=
+ '<g class="ring" fill="none">'+
+ '<g id="g1"><path class="ring" stroke-width="4.5" d="'+outer+'"/>'+dots+'</g>'+
+ '<g id="g2"><path class="ring" stroke-width="1.3" opacity=".85" d="'+tk+'"/></g>'+
+ '<g id="g3"><path class="ring" stroke-width="22" d="'+arc(128,-40,170)+'"/>'+
+ '<path class="cut" stroke-width="1.4" d="'+ticks(117,139,-36,166,5)+'"/></g>'+
+ '<g id="g4"><path class="acc" stroke-width="3" d="'+arc(143,196,298)+'"/>'+
+ '<path class="acc" stroke-width="1.2" d="'+ticks(147,153,200,296,4)+'"/></g>'+
+ '<g id="g5"><path class="ring" stroke-width="6" d="'+arc(103,-20,334)+'"/>'+
+ '<circle class="ring" r="93" cx="200" cy="200" stroke-width="1" opacity=".45"/></g>'+
+ '<g id="g6" opacity=".3"><circle class="ring" r="70" cx="200" cy="200"/><circle class="ring" r="54" cx="200" cy="200"/><circle class="ring" r="38" cx="200" cy="200"/></g>'+
+ '</g>'+
+ '<text x="200" y="209" text-anchor="middle" font-family="Jost,Helvetica Neue,Arial,sans-serif" font-weight="400" font-size="25" letter-spacing="2" fill="var(--ink)">F.R.I.D.A.Y.</text>';
+var g=["g1","g2","g3","g4","g5","g6"].map(function(id){return hud.querySelector("#"+id)});
+
+/* ---- motion ---- */
+function frame(ts){
+  var dt=Math.min((ts-last)/1000||0,.05);last=ts;
+  speed+=(tspeed-speed)*.05;t+=dt*speed;
+  var pulse=state==="speaking"?1+.02*Math.sin(ts/110):1;
+  g[0].setAttribute("transform","rotate("+(t*3)+" 200 200)");
+  g[1].setAttribute("transform","rotate("+(-t*5)+" 200 200)");
+  g[2].setAttribute("transform","rotate("+(-t*4)+" 200 200)");
+  g[3].setAttribute("transform","rotate("+(t*9)+" 200 200)");
+  var o=200*(1-pulse),m="matrix("+pulse+" 0 0 "+pulse+" "+o+" "+o+")";
+  g[4].setAttribute("transform",m);g[5].setAttribute("transform",m);
+  if(!reduce)requestAnimationFrame(frame);
+}
+function set(s){
+  state=s;tspeed={idle:1,armed:1.4,thinking:3,listening:2.4,speaking:1.8}[s];
+  hud.classList.toggle("hot",s!=="idle"&&s!=="armed");
+}
+
+/* ---- assistant ---- */
+var hist=[],timers=[];
+try{timers=JSON.parse(localStorage.getItem("fr_t")||"[]")}catch(e){}
+function save(){try{localStorage.setItem("fr_t",JSON.stringify(timers))}catch(e){}}
+var armed=false,awakeUntil=0,rec=null,recOn=false,pausedForSpeech=false,spkId=0,ac,vc;
+function awake(){return Date.now()<awakeUntil}
+function ctxA(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}return ac}
+function voice(){
+  try{if(vc===undefined){var l=speechSynthesis.getVoices();if(!l.length)return null;
+    vc=l.filter(function(v){return /^en/i.test(v.lang)&&/Moira|Google UK English Female|Samantha|Serena|Karen|Female/i.test(v.name)})[0]||null}}catch(e){}
+  return vc||null;
+}
+function done(spoken){
+  pausedForSpeech=false;
+  if(spoken&&armed)awakeUntil=Date.now()+8000;
+  setTimeout(startRec,300);
+  set(armed?(awake()?"listening":"armed"):"idle");
+  if(armed&&spoken)setTimeout(function(){if(!awake()&&state==="listening")set("armed")},8200);
+}
+function say(txt,speak,link){
+  out.style.opacity=0;
+  setTimeout(function(){
+    out.textContent=txt;
+    if(link){out.appendChild(document.createElement("br"));var a=document.createElement("a");a.textContent=link.label;if(link.fn){a.href="#";a.onclick=function(ev){ev.preventDefault();link.fn()}}else{a.href=link.url;a.target="_blank";a.rel="noopener"}out.appendChild(a)}
+    out.style.opacity=1;out.scrollTop=0;
+  },180);
+  if(speak&&"speechSynthesis" in window){
+    try{
+      pauseRec();
+      speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(txt),v=voice(),id=++spkId;
+      if(v)u.voice=v;
+      u.onstart=function(){set("speaking")};
+      u.onend=u.onerror=function(){if(id===spkId)done(true)};
+      speechSynthesis.speak(u);
+    }catch(e){done(true)}
+  }else done(false);
+}
+function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.8);o.start();o.stop(a.currentTime+.8)}catch(e){}}
+function notify(t){try{if("Notification" in window&&Notification.permission==="granted")new Notification("Friday",{body:t})}catch(e){}}
+
+/* open sites + search */
+var SITES={youtube:"youtube.com",gmail:"mail.google.com",google:"google.com",maps:"maps.google.com",github:"github.com",reddit:"reddit.com",spotify:"open.spotify.com",netflix:"netflix.com",wikipedia:"wikipedia.org",amazon:"amazon.com",twitter:"x.com",x:"x.com",news:"news.google.com",calendar:"calendar.google.com",drive:"drive.google.com"};
+function act(url,label,spoken){
+  var w=null;try{w=window.open(url,"_blank")}catch(e){}
+  if(w){try{w.opener=null}catch(e){}say(label+".",spoken)}
+  else say(label+".",spoken,{url:url,label:"Tap to open"});
+}
+function enc(x){return encodeURIComponent(x)}
+
+/* timers + reminders */
+function dur(s){
+  var m=s.match(/(\d+(?:\.\d+)?|an?|half an?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/);
+  if(!m)return null;
+  var n=/^half/.test(m[1])?.5:/^an?$/.test(m[1])?1:parseFloat(m[1]),u=m[2].charAt(0);
+  return{ms:n*(u==="s"?1e3:u==="m"?6e4:36e5),label:m[0]};
+}
+function arm(t){
+  setTimeout(function(){
+    var i=timers.indexOf(t);if(i<0)return;
+    timers.splice(i,1);save();beep();notify(t.msg);say(t.msg,true);
+  },Math.max(t.due-Date.now(),0));
+}
+function timer(o,spoken){
+  if(/\b(cancel|clear|stop|delete)\b/i.test(o)){var n=timers.length;timers.length=0;save();say(n?"Cleared.":"Nothing is running.",spoken);return}
+  var d=dur(o.toLowerCase());
+  if(!d){say("For how long? Try “timer for 10 minutes”.",spoken);return}
+  var r=o.match(/remind me (?:to |about )?(.+?)\s+(?:in|after)\s+\S/i);
+  var t={due:Date.now()+d.ms,msg:r?"Reminder: "+r[1]+".":"Timer done."};
+  timers.push(t);save();arm(t);
+  try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission()}catch(e){}
+  say(r?"I’ll remind you in "+d.label+".":"Timer set for "+d.label+".",spoken);
+}
+
+/* email draft */
+function mail(o,spoken){
+  var x=o.replace(/([\w.+-]+)\s+at\s+([\w-]+)\s+dot\s+([\w.]+)/gi,"$1@$2.$3");
+  var to=(x.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[""])[0];
+  var b=x.match(/(?:saying|that says|says|message)\s+(.+)$/i);
+  var pre=b?x.slice(0,b.index):x,su=pre.match(/(?:about|subject)\s+(.+)$/i);
+  var body=b?b[1]:"",subj=su?su[1]:"";
+  body=body.charAt(0).toUpperCase()+body.slice(1);
+  var url="mailto:"+to+"?subject="+enc(subj)+"&body="+enc(body);
+  try{location.href=url}catch(e){}
+  say(to?"Draft ready for "+to+".":"Draft ready. Add who it’s for.",spoken,{url:url,label:"Open email draft"});
+}
+
+/* real AI through /api/chat */
+function ask(q,spoken,img){
+  set("thinking");
+  hist.push({role:"user",content:q});hist=hist.slice(-10);
+  fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(img?{messages:hist,image:img}:{messages:hist})})
+    .then(function(r){if(!r.ok)throw 0;return r.json()})
+    .then(function(j){if(!j.reply)throw 0;hist.push({role:"assistant",content:j.reply});say(j.reply,spoken)})
+    .catch(function(){hist.pop();say(img?"I couldn’t read the image. Your AI model may not support images.":"My AI link isn’t connected yet. I can still do timers, email, searches and quick math.",spoken)});
+}
+
+/* camera + screen */
+var SCREEN=/\b(look|see|read|check|help|fix|explain|summari[sz]e|what(?:’|')?s)\b.*\b(my screen|the screen|this screen|on screen)\b|\bwhat i(?:’|')?m (?:looking at|working on)\b/;
+var CAM=/\b(look at (?:this|that|these|it)|what(?:’|')?s (?:this|that)|what is (?:this|that)|what are (?:these|those)|what do you see|can you see|do you see|use the camera|through the camera|in front of me|i(?:’|')?m (?:holding|showing)|read this|identify this|describe this|who is this|what am i (?:holding|looking at))\b/;
+function grab(kind){
+  var md=navigator.mediaDevices;
+  var p=kind==="screen"?md.getDisplayMedia({video:true,audio:false}):md.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  return p.then(function(stream){
+    return new Promise(function(res,rej){
+      var v=document.createElement("video");v.muted=true;v.playsInline=true;v.srcObject=stream;
+      function stop(){stream.getTracks().forEach(function(t){t.stop()})}
+      v.onloadeddata=function(){
+        setTimeout(function(){
+          try{
+            var w=v.videoWidth,h=v.videoHeight,k=Math.min(1,1280/Math.max(w,h)),c=document.createElement("canvas");
+            c.width=Math.round(w*k);c.height=Math.round(h*k);
+            c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+            stop();res(c.toDataURL("image/jpeg",.72));
+          }catch(e){stop();rej(e)}
+        },kind==="screen"?250:600);
+      };
+      v.onerror=function(){stop();rej(new Error("video"))};
+      v.play().catch(function(){});
+    });
+  });
+}
+function look(kind,q,spoken){
+  var md=navigator.mediaDevices;
+  function go(){
+    set("thinking");out.style.opacity=.55;out.textContent="Looking…";
+    grab(kind).then(function(img){ask(q,spoken,img)}).catch(function(){
+      say(kind==="screen"?"I couldn’t capture the screen. The share may have been cancelled.":"I couldn’t use the camera. Check the permission in your browser settings.",spoken);
+    });
+  }
+  if(!md||(kind==="screen"?!md.getDisplayMedia:!md.getUserMedia)){
+    say(kind==="screen"?"Screen sharing isn’t available on this device. Try the camera instead.":"The camera isn’t available here.",spoken);return;
+  }
+  if(kind==="screen"&&spoken){say("Tap to share your screen.",true,{fn:go,label:"Share screen"});return}
+  go();
+}
+
+var jokes=["I would tell you a UDP joke, but you might not get it.","There are 10 kinds of people: those who read binary and those who don’t.","I tried to catch some fog earlier. I mist.","A SQL query walks into a bar, approaches two tables and asks: may I join you?"];
+function calc(s){
+  var m=s.replace(/^(what(?:’|')?s|what is|calculate|compute)\s+/,"").trim();
+  if(!/^[\d\s+\-*\/().%^x×÷]+$/.test(m)||!/\d/.test(m)||!/[+\-*\/%^x×÷]/.test(m))return null;
+  try{
+    var v=Function('"use strict";return ('+m.replace(/[x×]/g,"*").replace(/÷/g,"/").replace(/\^/g,"**")+")")();
+    return isFinite(v)?String(Math.round(v*1e10)/1e10):null;
+  }catch(e){return null}
+}
+function greeting(){var h=new Date().getHours();return h<5?"Still up.":h<12?"Good morning.":h<18?"Good afternoon.":"Good evening."}
+
+function handle(q,spoken){
+  var o=q.trim().replace(/^(hey |ok |okay )?friday[,.!]?\s*/i,""),s=o.toLowerCase().replace(/[?.!]+$/,""),r,m,d=new Date();
+  if(!s){say(greeting(),spoken);return}
+  if(/\b(timers?|reminders?|remind me|alarm)\b/.test(s)){timer(o,spoken);return}
+  if(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\b/.test(s)){mail(o,spoken);return}
+  if((m=s.match(/^(?:open|go to|pull up|launch|visit)\s+(?:the\s+)?(.+?)(?:\s+(?:website|site|page|app))?$/))){
+    var n=m[1],u=SITES[n]?"https://"+SITES[n]:/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(n)?"https://"+n:"https://www.google.com/search?q="+enc(n);
+    act(u,"Opening "+n,spoken);return;
+  }
+  if((m=s.match(/^(?:search(?: the web)?(?: for)?|google|look up|look for)\s+(.+)$/))){act("https://www.google.com/search?q="+enc(m[1]),"Searching for "+m[1],spoken);return}
+  if((m=s.match(/^play\s+(.+?)(?:\s+on youtube)?$/))){act("https://www.youtube.com/results?search_query="+enc(m[1]),"Playing "+m[1],spoken);return}
+  if((m=s.match(/^(?:directions to|navigate to|map of)\s+(.+)$/))){act("https://www.google.com/maps/search/?api=1&query="+enc(m[1]),"Pulling up "+m[1],spoken);return}
+
+  if(SCREEN.test(s)){look("screen",o,spoken);return}
+  if(CAM.test(s)){look("camera",o,spoken);return}
+  if(/^(hi|hello|hey|yo|good (morning|afternoon|evening))$/.test(s))r=greeting()+" How can I help?";
+  else if(/^(what(’|')?s the time|what is the time|what time is it( now)?|tell me the time|current time|time)$/.test(s))r=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  else if(/^(what(’|')?s (the )?date( today)?|what is (the )?date( today)?|what day is (it|today)|what(’|')?s today|today(’|')?s date|date|day)$/.test(s))r=d.toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"});
+  else if(/^(who are you|what(’|')?s your name|what are you)$/.test(s))r="I’m Friday.";
+  else if(/^(tell me a joke|a joke|joke|another joke)$/.test(s))r=jokes[Math.floor(Math.random()*jokes.length)];
+  else if(/^thanks?( you)?$/.test(s))r="Anytime.";
+  else if((m=calc(s))!==null)r=m;
+  if(r!==undefined){set("thinking");setTimeout(function(){say(r,spoken)},350);return}
+  ask(o,spoken);
+}
+timers.forEach(arm);
+inp.addEventListener("keydown",function(e){
+  if(e.key==="Enter"){var q=inp.value;inp.value="";handle(q,false)}
+});
+
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function pauseRec(){pausedForSpeech=true;try{rec&&rec.abort()}catch(e){}}
+function startRec(){if(!SR||!rec||!armed||recOn||pausedForSpeech)return;try{rec.start();recOn=true}catch(e){}}
+function chime(){
+  var a=ctxA();if(!a)return;
+  try{[660,990].forEach(function(f,i){var o=a.createOscillator(),g=a.createGain(),t0=a.currentTime+i*.09;
+    o.frequency.value=f;o.connect(g);g.connect(a.destination);
+    g.gain.setValueAtTime(.001,t0);g.gain.exponentialRampToValueAtTime(.12,t0+.02);g.gain.exponentialRampToValueAtTime(.001,t0+.18);
+    o.start(t0);o.stop(t0+.2)})}catch(e){}
+}
+function hear(tx){
+  var m=tx.match(/^(.*?)\b(?:hey\s+|ok\s+|okay\s+)?friday\b[,.!?\s]*(.*)$/i),cmd;
+  if(m){
+    cmd=(m[2]||"").trim()||(m[1]||"").replace(/\b(hey|ok|okay)\s*$/i,"").trim();
+    if(!cmd){chime();awakeUntil=Date.now()+8000;set("listening");say("Yes?",false);return}
+  }else if(awake())cmd=tx;
+  else return;
+  awakeUntil=0;handle(cmd,true);
+}
+function listen(on){
+  armed=on;mic.classList.toggle("on",on);mic.setAttribute("aria-pressed",on?"true":"false");
+  if(on){ctxA();startRec();say("Listening. Say “Friday” to wake me.",false)}
+  else{awakeUntil=0;recOn=false;try{rec.abort()}catch(e){}say("Listening off.",false)}
+}
+if(SR){
+  mic.hidden=false;
+  rec=new SR();rec.lang=navigator.language||"en-US";rec.continuous=true;rec.interimResults=true;
+  rec.onresult=function(e){
+    for(var i=e.resultIndex;i<e.results.length;i++){
+      var r=e.results[i],tx=r[0].transcript.trim();
+      if(!tx)continue;
+      if(!r.isFinal){if(awake()||/\bfriday\b/i.test(tx)){out.style.opacity=.55;out.textContent=tx}continue}
+      hear(tx);
+    }
+  };
+  rec.onerror=function(e){
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){armed=false;mic.classList.remove("on");say("I need microphone access. Allow it in your browser settings.",false)}
+    else if(e.error==="network"){armed=false;mic.classList.remove("on");say("Voice needs an internet connection.",false)}
+  };
+  rec.onend=function(){recOn=false;if(armed&&!pausedForSpeech)setTimeout(startRec,250)};
+  mic.addEventListener("click",function(){listen(!armed)});
+}
+hud.addEventListener("click",function(){try{speechSynthesis.cancel()}catch(e){}});
+
+out.textContent=greeting();
+requestAnimationFrame(frame);
+})();
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
+</body>
+</html>
