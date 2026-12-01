@@ -200,7 +200,7 @@ function ask(q,spoken,img){
 }
 
 /* camera + screen */
-var SCREEN=/\b(look|see|read|check|help|fix|explain|summari[sz]e|what(?:’|')?s)\b.*\b(my screen|the screen|this screen|on screen)\b|\bwhat i(?:’|')?m (?:looking at|working on)\b/;
+var SCREEN=/\b(?:look|see|read|check|help|fix|explain|summari[sz]e|describe|analy[sz]e|what(?:’|')?s|what is|tell me|show)\b.*\b(?:my|the|this|that|current)\s+(?:screen|tab|window|page|display)\b|\bon (?:my |the )?screen\b|\bscreenshot\b|\bwhat i(?:’|')?m (?:looking at|working on)\b/;
 var CAM=/\b(look at (?:this|that|these|it)|what(?:’|')?s (?:this|that)|what is (?:this|that)|what are (?:these|those)|what do you see|can you see|do you see|use the camera|through the camera|in front of me|i(?:’|')?m (?:holding|showing)|read this|identify this|describe this|who is this|what am i (?:holding|looking at))\b/;
 function grab(kind){
   var md=navigator.mediaDevices;
