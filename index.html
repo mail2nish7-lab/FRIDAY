@@ -96,12 +96,40 @@ function frame(ts){
   g[3].setAttribute("transform","rotate("+(t*9)+" 200 200)");
   var o=200*(1-pulse),m="matrix("+pulse+" 0 0 "+pulse+" "+o+" "+o+")";
   g[4].setAttribute("transform",m);g[5].setAttribute("transform",m);
-  if(!reduce)requestAnimationFrame(frame);
 }
 function set(s){
   state=s;tspeed={idle:1,armed:1.4,thinking:3,listening:2.4,speaking:1.8}[s];
-  hud.classList.toggle("hot",s!=="idle"&&s!=="armed");
+  hud.classList.toggle("hot",s!=="idle"&&s!=="armed");sendState();
 }
+
+/* floating mini window (Document Picture-in-Picture) */
+var pip=null,loopId=0;
+function startLoop(){
+  var id=++loopId;
+  (function f(ts){if(id!==loopId)return;frame(ts);if(!reduce)(pip||window).requestAnimationFrame(f)})(performance.now());
+}
+function sendState(){try{postMessage({src:"friday-app",type:"state",state:state},location.origin)}catch(e){}}
+function openPip(){
+  if(pip||!window.documentPictureInPicture)return;
+  documentPictureInPicture.requestWindow({width:240,height:290}).then(function(w){
+    pip=w;var d=w.document;
+    Array.prototype.forEach.call(document.styleSheets,function(ss){
+      try{var st=d.createElement("style");st.textContent=Array.prototype.map.call(ss.cssRules,function(r){return r.cssText}).join("\n");d.head.appendChild(st)}
+      catch(e){if(ss.href){var l=d.createElement("link");l.rel="stylesheet";l.href=ss.href;d.head.appendChild(l)}}
+    });
+    d.documentElement.style.height="100%";
+    d.body.style.cssText="margin:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:.4rem;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:Jost,'Helvetica Neue',Arial,sans-serif;font-weight:300";
+    d.body.append(hud,out);
+    hud.style.width="88%";out.style.fontSize="1rem";out.style.minHeight="2.4em";
+    startLoop();
+    w.addEventListener("pagehide",function(){
+      pip=null;var mn=document.querySelector("main");
+      mn.prepend(out);mn.prepend(hud);hud.style.width="";out.style.fontSize="";out.style.minHeight="";
+      startLoop();
+    });
+  }).catch(function(){});
+}
+function closePip(){if(pip){try{pip.close()}catch(e){}}}
 
 /* ---- assistant ---- */
 var hist=[],timers=[];
@@ -177,7 +205,7 @@ function timer(o,spoken){
   say(r?"I’ll remind you in "+d.label+".":"Timer set for "+d.label+".",spoken);
 }
 
-/* email draft */
+/* email draft (opens Gmail compose) */
 function mail(o,spoken){
   var x=o.replace(/([\w.+-]+)\s+at\s+([\w-]+)\s+dot\s+([\w.]+)/gi,"$1@$2.$3");
   var to=(x.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[""])[0];
@@ -185,9 +213,10 @@ function mail(o,spoken){
   var pre=b?x.slice(0,b.index):x,su=pre.match(/(?:about|subject)\s+(.+)$/i);
   var body=b?b[1]:"",subj=su?su[1]:"";
   body=body.charAt(0).toUpperCase()+body.slice(1);
-  var url="mailto:"+to+"?subject="+enc(subj)+"&body="+enc(body);
-  try{location.href=url}catch(e){}
-  say(to?"Draft ready for "+to+".":"Draft ready. Add who it’s for.",spoken,{url:url,label:"Open email draft"});
+  var url="https://mail.google.com/mail/?view=cm&fs=1&to="+enc(to)+"&su="+enc(subj)+"&body="+enc(body);
+  var w=null;try{w=window.open(url,"_blank")}catch(e){}
+  var msg=to?"Draft ready for "+to+".":"Draft ready. Type who it’s for in the To box.";
+  if(w)say(msg,spoken);else say(msg,spoken,{url:url,label:"Open email draft"});
 }
 
 /* real AI through /api/chat */
@@ -359,8 +388,8 @@ function hear(tx){
 }
 function listen(on){
   armed=on;mic.classList.toggle("on",on);mic.setAttribute("aria-pressed",on?"true":"false");
-  if(on){ctxA();startRec();say("Listening. Say “Friday” to wake me.",false)}
-  else{awakeUntil=0;recOn=false;try{rec.abort()}catch(e){}say("Listening off.",false)}
+  if(on){ctxA();startRec();openPip();say("Listening. Say “Friday” to wake me.",false)}
+  else{closePip();awakeUntil=0;recOn=false;try{rec.abort()}catch(e){}say("Listening off.",false)}
 }
 if(SR){
   mic.hidden=false;
@@ -384,7 +413,7 @@ hud.addEventListener("click",function(){try{speechSynthesis.cancel()}catch(e){}}
 
 postMessage({src:"friday-app",type:"ping"},location.origin);
 out.textContent=greeting();
-requestAnimationFrame(frame);
+setInterval(sendState,5000);startLoop();
 })();
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
