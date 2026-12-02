@@ -174,10 +174,13 @@ function notify(t){try{if("Notification" in window&&Notification.permission==="g
 
 /* open sites + search */
 var SITES={youtube:"youtube.com",gmail:"mail.google.com",google:"google.com",maps:"maps.google.com",github:"github.com",reddit:"reddit.com",spotify:"open.spotify.com",netflix:"netflix.com",wikipedia:"wikipedia.org",amazon:"amazon.com",twitter:"x.com",x:"x.com",news:"news.google.com",calendar:"calendar.google.com",drive:"drive.google.com"};
+function tryOpen(url){var w=null;try{w=window.open(url,"_blank")}catch(e){}if(w){try{w.opener=null}catch(e){}}return !!w}
+function openTab(url,cb){
+  if(EXT.ready){ext({a:"open",url:url,newTab:true}).then(function(r){cb(r.ok||tryOpen(url))});return}
+  cb(tryOpen(url));
+}
 function act(url,label,spoken){
-  var w=null;try{w=window.open(url,"_blank")}catch(e){}
-  if(w){try{w.opener=null}catch(e){}say(label+".",spoken)}
-  else say(label+".",spoken,{url:url,label:"Tap to open"});
+  openTab(url,function(ok){if(ok)say(label+".",spoken);else say(label+".",spoken,{url:url,label:"Tap to open"})});
 }
 function enc(x){return encodeURIComponent(x)}
 
@@ -214,9 +217,8 @@ function mail(o,spoken){
   var body=b?b[1]:"",subj=su?su[1]:"";
   body=body.charAt(0).toUpperCase()+body.slice(1);
   var url="https://mail.google.com/mail/?view=cm&fs=1&to="+enc(to)+"&su="+enc(subj)+"&body="+enc(body);
-  var w=null;try{w=window.open(url,"_blank")}catch(e){}
   var msg=to?"Draft ready for "+to+".":"Draft ready. Type who it’s for in the To box.";
-  if(w)say(msg,spoken);else say(msg,spoken,{url:url,label:"Open email draft"});
+  openTab(url,function(ok){if(ok)say(msg,spoken);else say(msg,spoken,{url:url,label:"Open email draft"})});
 }
 
 /* real AI through /api/chat */
