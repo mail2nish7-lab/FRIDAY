@@ -390,9 +390,20 @@ function hear(tx){
 }
 function listen(on){
   armed=on;mic.classList.toggle("on",on);mic.setAttribute("aria-pressed",on?"true":"false");
-  if(on){ctxA();startRec();openPip();say("Listening. Say “Friday” to wake me.",false)}
-  else{closePip();awakeUntil=0;recOn=false;try{rec.abort()}catch(e){}say("Listening off.",false)}
+  if(on){ctxA();keepAlive();startRec();openPip();say("Listening. Say “Friday” to wake me.",false)}
+  else{closePip();stopKeep();awakeUntil=0;recOn=false;try{rec.abort()}catch(e){}say("Listening off.",false)}
 }
+var keep=null,lockRel=null;
+function keepAlive(){
+  try{navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){keep=st}).catch(function(){})}catch(e){}
+  try{if(navigator.locks&&!lockRel)navigator.locks.request("friday-alive",function(){return new Promise(function(r){lockRel=r})})}catch(e){}
+}
+function stopKeep(){
+  try{keep&&keep.getTracks().forEach(function(t){t.stop()})}catch(e){}
+  keep=null;if(lockRel){lockRel();lockRel=null}
+}
+setInterval(function(){if(armed&&!recOn&&!pausedForSpeech)startRec()},3000);
+document.addEventListener("visibilitychange",function(){if(armed)setTimeout(startRec,200)});
 if(SR){
   mic.hidden=false;
   rec=new SR();rec.lang=navigator.language||"en-US";rec.continuous=true;rec.interimResults=true;
