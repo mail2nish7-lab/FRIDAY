@@ -302,6 +302,7 @@ function ext(cmd){
     postMessage({src:"friday-app",type:"cmd",id:id,cmd:cmd},location.origin);
   });
 }
+var chist=[],VISUAL=/\b(screenshot|picture|image|photo|video|looks? like|design|colou?rs?|layout|chart|graph)\b/;
 var ACT=/^(?:please )?(?:click|press|tap|scroll|type|go back|go forward|new tab|close (?:this|the) tab)\b|\b(?:(?:that|this|the|first|second|third|fourth|fifth|top|\d+(?:st|nd|rd|th)?)\s+(?:link|result|button|video|article)|(?:first|second|third|top) result)\b/;
 var READ=/\b(?:read|summari[sz]e) (?:this|the) page\b|what(?:’|')?s on (?:this|the) page|search (?:this|the) page/;
 function run(cmd,msg,spoken){
@@ -313,7 +314,7 @@ function run(cmd,msg,spoken){
   });
 }
 function parseAct(t){try{return JSON.parse(String(t).match(/\{[\s\S]*\}/)[0])}catch(e){return{action:"answer",say:String(t||"").slice(0,300)}}}
-function doAct(a,snap,spoken){
+function doAct(a,snap,spoken,q){
   var ids={},hrefs={},msg=a.say||"Done.";
   snap.items.forEach(function(i){ids[i.id]=1;if(i.href)hrefs[i.href]=1});
   if(a.action==="click"&&ids[a.id])run({a:"click",id:a.id},msg,spoken);
@@ -322,9 +323,9 @@ function doAct(a,snap,spoken){
   else if(a.action==="scroll"&&/^(up|down|top|bottom)$/.test(a.dir))run({a:"scroll",dir:a.dir},msg,spoken);
   else if(a.action==="open"&&hrefs[a.url])run({a:"open",url:a.url,newTab:!!a.newTab},msg,spoken);
   else if(a.action==="open")say("I can only open links that are on the page.",spoken);
-  else say(a.say||"I’m not sure which one you mean.",spoken);
+  else{var t=a.say||"I’m not sure which one you mean.";chist.push({role:"user",content:q},{role:"assistant",content:t});chist=chist.slice(-6);say(t,spoken)}
 }
-function control(o,s,spoken){
+function control(o,s,spoken,fromScreen){
   var m;
   if(/\bgo back\b/.test(s))return run({a:"back"},"Going back.",spoken);
   if(/\bgo forward\b/.test(s))return run({a:"forward"},"Going forward.",spoken);
@@ -332,12 +333,12 @@ function control(o,s,spoken){
   if(/^close (?:this|the) tab$/.test(s))return run({a:"closetab"},"Closing it.",spoken);
   if((m=s.match(/\bscroll\b.*?\b(down|up|top|bottom)\b/)))return run({a:"scroll",dir:m[1]},"Scrolling "+m[1]+".",spoken);
   set("thinking");out.style.opacity=.55;out.textContent="Reading the page…";
-  ext({a:"snapshot"}).then(function(r){
-    if(!r.ok){say("I can’t reach that tab. Click the website you want first, then ask again.",spoken);return}
+  ext({a:"snapshot",q:o}).then(function(r){
+    if(!r.ok){if(fromScreen){look("screen",o,spoken);return}say("I can’t reach that tab. Click the website you want first, then ask again.",spoken);return}
     var snap=r.snap;
-    return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:o}],page:snap})})
+    return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:o}],page:snap,history:chist})})
       .then(function(x){if(!x.ok)throw 0;return x.json()})
-      .then(function(j){doAct(parseAct(j.reply),snap,spoken)});
+      .then(function(j){doAct(parseAct(j.reply),snap,spoken,o)});
   }).catch(function(){say("My AI link isn’t connected yet.",spoken)});
 }
 
@@ -367,7 +368,7 @@ function handle(q,spoken){
   if((m=s.match(/^play\s+(.+?)(?:\s+on youtube)?$/))){act("https://www.youtube.com/results?search_query="+enc(m[1]),"Playing "+m[1],spoken);return}
   if((m=s.match(/^(?:directions to|navigate to|map of)\s+(.+)$/))){act("https://www.google.com/maps/search/?api=1&query="+enc(m[1]),"Pulling up "+m[1],spoken);return}
 
-  if(SCREEN.test(s)){look("screen",o,spoken);return}
+  if(SCREEN.test(s)){if(EXT.ready&&!VISUAL.test(s)){control(o,s,spoken,true);return}look("screen",o,spoken);return}
   if(CAM.test(s)){look("camera",o,spoken);return}
   if(/^(hi|hello|hey|yo|good (morning|afternoon|evening))$/.test(s))r=greeting()+" How can I help?";
   else if(/^(what(’|')?s the time|what is the time|what time is it( now)?|tell me the time|current time|time)$/.test(s))r=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
