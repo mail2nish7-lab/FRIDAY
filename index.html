@@ -275,14 +275,14 @@ function look(kind,q,spoken){
     set("thinking");out.style.opacity=.55;out.textContent="Looking…";
     ext({a:"capture"}).then(function(r){
       if(r.ok&&r.img)return shrink(r.img).then(function(img){ask(q,spoken,img)});
-      if(spoken)say("Tap to share your screen.",true,{fn:go,label:"Share screen"});else go();
+      say("I can’t see that tab. Click on a regular website first, then ask again.",spoken);
     }).catch(function(){say("I couldn’t capture the screen.",spoken)});
     return;
   }
   if(!md||(kind==="screen"?!md.getDisplayMedia:!md.getUserMedia)){
     say(kind==="screen"?"Screen sharing isn’t available on this device. Try the camera instead.":"The camera isn’t available here.",spoken);return;
   }
-  if(kind==="screen"&&spoken){say("Tap to share your screen.",true,{fn:go,label:"Share screen"});return}
+  if(kind==="screen"&&spoken){say("To see your screen by voice, I need the Friday extension connected.",spoken);return}
   go();
 }
 
@@ -302,22 +302,57 @@ function ext(cmd){
     postMessage({src:"friday-app",type:"cmd",id:id,cmd:cmd},location.origin);
   });
 }
-var chist=[],VISUAL=/\b(screenshot|picture|image|photo|video|looks? like|design|colou?rs?|layout|chart|graph)\b/;
+var chist=[],curUrl="",TABQ=/\b(?:(?:all|every)(?: of)? (?:my |the )?(?:open )?tabs|my (?:other |open )?tabs|other tabs|which tab|what tabs|what(?:’|')?s open)\b|\b(?:switch|go|jump|bring up|pull up|open) (?:over )?(?:to )?(?:my |the )?(?!this\b|that\b|current\b|new\b|next\b|a\b|an\b)[\w .-]+? tab\b|\b(?:on|in|from|of) (?:my |the )(?!this\b|that\b|current\b|new\b)[\w.-]+(?: [\w.-]+)? tab\b/,VISUAL=/\b(screenshot|picture|image|photo|video|looks? like|design|colou?rs?|layout|chart|graph)\b/;
 var ACT=/^(?:please )?(?:click|press|tap|scroll|type|go back|go forward|new tab|close (?:this|the) tab)\b|\b(?:(?:that|this|the|first|second|third|fourth|fifth|top|\d+(?:st|nd|rd|th)?)\s+(?:link|result|button|video|article)|(?:first|second|third|top) result)\b/;
 var READ=/\b(?:read|summari[sz]e) (?:this|the) page\b|what(?:’|')?s on (?:this|the) page|search (?:this|the) page/;
-function run(cmd,msg,spoken){
+function run(cmd,msg,spoken,then){
   set("thinking");
   ext(cmd).then(function(r){
-    if(r.ok){say(msg,spoken);return}
+    if(r.ok){if(then)then(r);else say(msg,spoken);return}
     if(r.blocked){say("That looks like a purchase or something hard to undo, so I’ll leave it to you.",spoken);return}
     say(r.error==="timeout"||r.error==="reload"||r.error==="ext"?"The extension didn’t answer. Reload it, then reload this page.":"I can’t reach that tab. Click the website you want first, then ask again.",spoken);
   });
 }
 function parseAct(t){try{return JSON.parse(String(t).match(/\{[\s\S]*\}/)[0])}catch(e){return{action:"answer",say:String(t||"").slice(0,300)}}}
+function remember(q,t){chist.push({role:"user",content:q},{role:"assistant",content:t});chist=chist.slice(-6)}
+function tabsFlow(o,spoken){
+  set("thinking");out.style.opacity=.55;out.textContent="Checking your tabs…";
+  ext({a:"tabs"}).then(function(r){
+    if(!r.ok||!r.tabs||!r.tabs.length){say("I can’t see any other tabs.",spoken);return}
+    var tabs=r.tabs;
+    function has(id){return tabs.some(function(t){return t.id===Number(id)})}
+    function call(texts){
+      return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"tabs",messages:[{role:"user",content:o}],tabs:tabs,texts:texts,history:chist})})
+        .then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(j){return parseAct(j.reply)});
+    }
+    return call(null).then(function(a){
+      if(a.action==="switch"&&has(a.tab)){ext({a:"switch",tab:Number(a.tab)}).then(function(){say(a.say||"Switching.",spoken)});return}
+      if(a.action==="read"&&Array.isArray(a.tabs)){
+        var ids=a.tabs.filter(has).map(Number).slice(0,6);
+        return ext({a:"tabtext",ids:ids,q:o}).then(function(tr){return call(tr.ok?tr.texts:[])})
+          .then(function(b){var t=b.say||"I couldn’t read those tabs.";remember(o,t);say(t,spoken)});
+      }
+      var t=a.say||"I’m not sure which tab you mean.";remember(o,t);say(t,spoken);
+    });
+  }).catch(function(){say("My AI link isn’t connected yet.",spoken)});
+}
+function afterClick(label,q,msg,spoken){
+  setTimeout(function(){
+    ext({a:"snapshot",q:q}).then(function(r){
+      if(!r.ok)throw 0;
+      return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:"I just clicked “"+label+"” because the person asked: "+q+". Using the updated page, reply with action answer in one or two short sentences saying what it now shows. Do not click anything else."}],page:r.snap,history:chist})})
+        .then(function(x){if(!x.ok)throw 0;return x.json()})
+        .then(function(j){var a=parseAct(j.reply),t=a.say||msg;chist.push({role:"user",content:q},{role:"assistant",content:t});chist=chist.slice(-6);say(t,spoken)});
+    }).catch(function(){say(msg,spoken)});
+  },900);
+}
 function doAct(a,snap,spoken,q){
   var ids={},hrefs={},msg=a.say||"Done.";
   snap.items.forEach(function(i){ids[i.id]=1;if(i.href)hrefs[i.href]=1});
-  if(a.action==="click"&&ids[a.id])run({a:"click",id:a.id},msg,spoken);
+  if(a.action==="click"&&ids[a.id]){
+    var it=snap.items.filter(function(i){return i.id===a.id})[0],nav=it&&it.href&&it.href.split("#")[0]!==snap.url.split("#")[0];
+    run({a:"click",id:a.id},msg,spoken,nav?null:function(r){afterClick(r.label||"",q,msg,spoken)});
+  }
   else if(a.action==="type"&&ids[a.id]&&typeof a.text==="string")run({a:"type",id:a.id,text:a.text},msg,spoken);
   else if(a.action==="enter")run({a:"enter"},msg,spoken);
   else if(a.action==="scroll"&&/^(up|down|top|bottom)$/.test(a.dir))run({a:"scroll",dir:a.dir},msg,spoken);
@@ -335,7 +370,7 @@ function control(o,s,spoken,fromScreen){
   set("thinking");out.style.opacity=.55;out.textContent="Reading the page…";
   ext({a:"snapshot",q:o}).then(function(r){
     if(!r.ok){if(fromScreen){look("screen",o,spoken);return}say("I can’t reach that tab. Click the website you want first, then ask again.",spoken);return}
-    var snap=r.snap;
+    var snap=r.snap;if(snap.url!==curUrl){chist=[];curUrl=snap.url}
     return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:o}],page:snap,history:chist})})
       .then(function(x){if(!x.ok)throw 0;return x.json()})
       .then(function(j){doAct(parseAct(j.reply),snap,spoken,o)});
@@ -358,6 +393,7 @@ function handle(q,spoken){
   if(!s){say(greeting(),spoken);return}
   if(ACT.test(s)){if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}control(o,s,spoken);return}
   if(READ.test(s)&&EXT.ready){control(o,s,spoken);return}
+  if(TABQ.test(s)){if(!EXT.ready){say("To see your tabs, install the Friday extension, then reload this page.",spoken);return}tabsFlow(o,spoken);return}
   if(/\b(timers?|reminders?|remind me|alarm)\b/.test(s)){timer(o,spoken);return}
   if(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\b/.test(s)){mail(o,spoken);return}
   if((m=s.match(/^(?:open|go to|pull up|launch|visit)\s+(?:the\s+)?(.+?)(?:\s+(?:website|site|page|app))?$/))){
