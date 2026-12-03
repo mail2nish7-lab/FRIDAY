@@ -256,6 +256,13 @@ function grab(kind){
     });
   });
 }
+function shrink(url){
+  return new Promise(function(res,rej){
+    var im=new Image();
+    im.onload=function(){var k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.72))};
+    im.onerror=rej;im.src=url;
+  });
+}
 function look(kind,q,spoken){
   var md=navigator.mediaDevices;
   function go(){
@@ -263,6 +270,14 @@ function look(kind,q,spoken){
     grab(kind).then(function(img){ask(q,spoken,img)}).catch(function(){
       say(kind==="screen"?"I couldn’t capture the screen. The share may have been cancelled.":"I couldn’t use the camera. Check the permission in your browser settings.",spoken);
     });
+  }
+  if(kind==="screen"&&EXT.ready){
+    set("thinking");out.style.opacity=.55;out.textContent="Looking…";
+    ext({a:"capture"}).then(function(r){
+      if(r.ok&&r.img)return shrink(r.img).then(function(img){ask(q,spoken,img)});
+      if(spoken)say("Tap to share your screen.",true,{fn:go,label:"Share screen"});else go();
+    }).catch(function(){say("I couldn’t capture the screen.",spoken)});
+    return;
   }
   if(!md||(kind==="screen"?!md.getDisplayMedia:!md.getUserMedia)){
     say(kind==="screen"?"Screen sharing isn’t available on this device. Try the camera instead.":"The camera isn’t available here.",spoken);return;
