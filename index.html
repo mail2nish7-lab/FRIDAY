@@ -41,6 +41,7 @@ svg.hot{filter:drop-shadow(0 0 10px var(--glow))}
 #mic:focus-visible,#in:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 #mic.on{color:var(--ring);filter:drop-shadow(0 0 5px var(--glow))}
 #mic[hidden]{display:none}
+#st{font-size:.78rem;color:var(--dim);letter-spacing:.04em;min-height:1em;margin-top:-.6rem}
 </style>
 </head>
 <body>
@@ -53,6 +54,7 @@ svg.hot{filter:drop-shadow(0 0 10px var(--glow))}
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="filter:none;width:20px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
     </button>
   </div>
+  <div id="st" aria-live="polite"></div>
 </main>
 <script>
 (function(){
@@ -291,9 +293,10 @@ var EXT={ready:false},pend={};
 addEventListener("message",function(e){
   if(e.source!==window||e.origin!==location.origin)return;
   var d=e.data;if(!d||d.src!=="friday-ext")return;
-  if(d.type==="ready")EXT.ready=true;
+  if(d.type==="ready"){EXT.ready=true;stat()}
   else if(d.type==="res"&&pend[d.id]){pend[d.id](d.res);delete pend[d.id]}
 });
+function stat(){var el=document.getElementById("st");if(el)el.textContent=EXT.ready?"● Extension connected":"○ Extension not connected"}
 function ext(cmd){
   return new Promise(function(res){
     if(!EXT.ready){res({ok:false,error:"noext"});return}
@@ -478,7 +481,7 @@ hud.addEventListener("click",function(){try{speechSynthesis.cancel()}catch(e){}}
 
 postMessage({src:"friday-app",type:"ping"},location.origin);
 out.textContent=greeting();
-setInterval(sendState,5000);startLoop();
+setInterval(sendState,5000);setTimeout(stat,2000);startLoop();
 })();
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
