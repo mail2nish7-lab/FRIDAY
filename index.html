@@ -140,14 +140,18 @@ function save(){try{localStorage.setItem("fr_t",JSON.stringify(timers))}catch(e)
 var armed=false,awakeUntil=0,rec=null,recOn=false,pausedForSpeech=false,spkId=0,ac,vc;
 function awake(){return Date.now()<awakeUntil}
 function ctxA(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}return ac}
-var FEM=/Aria|Jenny|Zira|Samantha|Moira|Karen|Serena|Susan|Hazel|Libby|Sonia|Victoria|Tessa|Fiona|Female/i,MALE=/David|Mark|Guy|Daniel|Alex|Fred|Tom|James|George|Ryan|Eric|Rishi|Ravi|Aaron|Gordon|Male/i;
+function enVoices(){var l=[];try{l=speechSynthesis.getVoices()}catch(e){}return l.filter(function(v){return /^en/i.test(v.lang)})}
 function voice(){
-  var l=[];try{l=speechSynthesis.getVoices()}catch(e){}
-  if(!l.length)return null;
-  var en=l.filter(function(v){return /^en/i.test(v.lang)});
-  var f=en.filter(function(v){return FEM.test(v.name)&&!MALE.test(v.name)});
-  f.sort(function(a,b){return (b.localService?1:0)-(a.localService?1:0)});
-  return f[0]||en.filter(function(v){return !MALE.test(v.name)})[0]||null;
+  var l=enVoices();if(!l.length)return null;
+  var saved="";try{saved=localStorage.getItem("fr_voice")||""}catch(e){}
+  var sv=saved&&l.filter(function(v){return v.name===saved})[0];
+  return sv||l.filter(function(v){return /Moira|Google UK English Female|Samantha|Serena|Karen|Female/i.test(v.name)})[0]||null;
+}
+function nextVoice(){
+  var l=enVoices();if(l.length<2)return false;
+  var cur=voice(),i=l.indexOf(cur),nx=l[(i+1)%l.length];
+  try{localStorage.setItem("fr_voice",nx.name)}catch(e){}
+  return true;
 }
 function whenVoices(cb){
   var l=[];try{l=speechSynthesis.getVoices()}catch(e){}
@@ -462,6 +466,10 @@ function handle(q,spoken){
   }
   if(ACT.test(s)){if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}control(o,s,spoken);return}
   if(READ.test(s)&&EXT.ready){control(o,s,spoken);return}
+  if((m=s.match(/^(?:please )?(?:on|in|using) (?:a |another |the )?(?:sep[ae]rate|new|different|other) tab,?\s*(.+)$/)))return handle(m[1],spoken);
+  if(/\b(?:book|make|get|find|need|want)\b.*\breserv\w*\b|\b(?:book|get|find) (?:me )?(?:a )?table for\b|\bbook (?:me )?(?:a )?(?:dinner|lunch|brunch)\b/.test(s)){act("https://www.opentable.com/","Opening OpenTable. You’ll pick the time and confirm there",spoken);return}
+  if(/\b(?:book|find|search|look for)\b.*\bflights?\b/.test(s)){act("https://www.google.com/travel/flights","Opening Google Flights",spoken);return}
+  if(/\b(?:book|find|search|look for)\b.*\bhotels?\b/.test(s)){act("https://www.google.com/travel/hotels","Opening Google Hotels",spoken);return}
   if(TABQ.test(s)){if(!EXT.ready){say("To see your tabs, install the Friday extension, then reload this page.",spoken);return}tabsFlow(o,spoken);return}
   if(/\b(timers?|reminders?|remind me|alarm)\b/.test(s)){timer(o,spoken);return}
   if(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\b/.test(s)){mail(o,spoken);return}
@@ -496,6 +504,8 @@ function handle(q,spoken){
   else if(/^(?:stop listening|go to sleep|good ?night|that(?:’|')?s all|goodbye|bye)$/.test(s)){if(armed){listen(false);return}r="Okay."}
   else if(/^(?:forget (?:that|everything|it)|start over|clear (?:the )?(?:chat|memory|history)|new conversation)$/.test(s)){hist=[];chist=[];r="Okay, fresh start."}
   else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: open YouTube, timer for 5 minutes, next tab, or look at my screen.";
+  else if(/^(?:change|switch|next|try another) (?:your )?voice$/.test(s)){if(!nextVoice()){r="I can’t find another voice on this device."}else{say("How does this one sound?",true);return}}
+  else if(/^(?:reset|default) (?:your )?voice$/.test(s)){try{localStorage.removeItem("fr_voice")}catch(e){}say("Back to my usual voice.",true);return}
   else if((m=calc(s))!==null)r=m;
   if(r!==undefined){set("thinking");setTimeout(function(){say(r,spoken)},350);return}
   ask(o,spoken);
