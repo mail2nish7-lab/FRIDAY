@@ -140,10 +140,21 @@ function save(){try{localStorage.setItem("fr_t",JSON.stringify(timers))}catch(e)
 var armed=false,awakeUntil=0,rec=null,recOn=false,pausedForSpeech=false,spkId=0,ac,vc;
 function awake(){return Date.now()<awakeUntil}
 function ctxA(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}return ac}
+var FEM=/Aria|Jenny|Zira|Samantha|Moira|Karen|Serena|Susan|Hazel|Libby|Sonia|Victoria|Tessa|Fiona|Female/i,MALE=/David|Mark|Guy|Daniel|Alex|Fred|Tom|James|George|Ryan|Eric|Rishi|Ravi|Aaron|Gordon|Male/i;
 function voice(){
-  try{if(vc===undefined){var l=speechSynthesis.getVoices();if(!l.length)return null;
-    vc=l.filter(function(v){return /^en/i.test(v.lang)&&/Moira|Google UK English Female|Samantha|Serena|Karen|Female/i.test(v.name)})[0]||null}}catch(e){}
-  return vc||null;
+  var l=[];try{l=speechSynthesis.getVoices()}catch(e){}
+  if(!l.length)return null;
+  var en=l.filter(function(v){return /^en/i.test(v.lang)});
+  var f=en.filter(function(v){return FEM.test(v.name)&&!MALE.test(v.name)});
+  f.sort(function(a,b){return (b.localService?1:0)-(a.localService?1:0)});
+  return f[0]||en.filter(function(v){return !MALE.test(v.name)})[0]||null;
+}
+function whenVoices(cb){
+  var l=[];try{l=speechSynthesis.getVoices()}catch(e){}
+  if(l.length){cb();return}
+  var fired=false;function go(){if(fired)return;fired=true;cb()}
+  try{speechSynthesis.onvoiceschanged=go}catch(e){}
+  setTimeout(go,700);
 }
 function done(spoken){
   pausedForSpeech=false;
@@ -153,6 +164,7 @@ function done(spoken){
   if(armed&&spoken)setTimeout(function(){if(!awake()&&state==="listening")set("armed")},8200);
 }
 function say(txt,speak,link){
+  if(quiet)speak=false;
   out.style.opacity=0;
   setTimeout(function(){
     out.textContent=txt;
@@ -163,11 +175,10 @@ function say(txt,speak,link){
     try{
       pauseRec();
       speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(txt),v=voice(),id=++spkId;
-      if(v)u.voice=v;
+      var u=new SpeechSynthesisUtterance(txt),id=++spkId;
       u.onstart=function(){set("speaking")};
       u.onend=u.onerror=function(){if(id===spkId)done(true)};
-      speechSynthesis.speak(u);
+      whenVoices(function(){if(id!==spkId)return;var v=voice();if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)});
     }catch(e){done(true)}
   }else done(false);
 }
@@ -177,12 +188,12 @@ function notify(t){try{if("Notification" in window&&Notification.permission==="g
 /* open sites + search */
 var SITES={youtube:"youtube.com",gmail:"mail.google.com",google:"google.com",maps:"maps.google.com",github:"github.com",reddit:"reddit.com",spotify:"open.spotify.com",netflix:"netflix.com",wikipedia:"wikipedia.org",amazon:"amazon.com",twitter:"x.com",x:"x.com",news:"news.google.com",calendar:"calendar.google.com",drive:"drive.google.com"};
 function tryOpen(url){var w=null;try{w=window.open(url,"_blank")}catch(e){}if(w){try{w.opener=null}catch(e){}}return !!w}
-function openTab(url,cb){
-  if(EXT.ready){ext({a:"open",url:url,newTab:true}).then(function(r){cb(r.ok||tryOpen(url))});return}
+function openTab(url,cb,same){
+  if(EXT.ready){ext({a:"open",url:url,newTab:!same}).then(function(r){cb(r.ok||tryOpen(url))});return}
   cb(tryOpen(url));
 }
-function act(url,label,spoken){
-  openTab(url,function(ok){if(ok)say(label+".",spoken);else say(label+".",spoken,{url:url,label:"Tap to open"})});
+function act(url,label,spoken,same){
+  openTab(url,function(ok){if(ok)say(label+".",spoken);else say(label+".",spoken,{url:url,label:"Tap to open"})},same);
 }
 function enc(x){return encodeURIComponent(x)}
 
@@ -224,13 +235,15 @@ function mail(o,spoken){
 }
 
 /* real AI through /api/chat */
+function bad(x){var e=new Error("ai");e.st=x.status;return e}
+function aiMsg(e){var st=e&&e.st;return st===429?"I’ve hit my AI’s free usage limit. Give it a minute, then ask again.":st===413?"That page was too much for my AI to read in one go.":st===503?"My AI isn’t set up yet. Check the settings in Vercel.":"My AI link isn’t connected yet."}
 function ask(q,spoken,img){
   set("thinking");
   hist.push({role:"user",content:q});hist=hist.slice(-10);
   fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(img?{messages:hist,image:img}:{messages:hist})})
-    .then(function(r){if(!r.ok)throw 0;return r.json()})
+    .then(function(r){if(!r.ok)throw bad(r);return r.json()})
     .then(function(j){if(!j.reply)throw 0;hist.push({role:"assistant",content:j.reply});say(j.reply,spoken)})
-    .catch(function(){hist.pop();say(img?"I couldn’t read the image. Your AI model may not support images.":"My AI link isn’t connected yet. I can still do timers, email, searches and quick math.",spoken)});
+    .catch(function(e){hist.pop();if(e&&(e.st===429||e.st===413||e.st===503)){say(aiMsg(e),spoken);return}say(img?"I couldn’t read the image. Your AI model may not support images.":"My AI link isn’t connected yet. I can still do timers, email, searches and quick math.",spoken)});
 }
 
 /* camera + screen */
@@ -306,7 +319,7 @@ function ext(cmd){
   });
 }
 var chist=[],curUrl="",TABQ=/\b(?:(?:all|every)(?: of)? (?:my |the )?(?:open )?tabs|my (?:other |open )?tabs|other tabs|which tab|what tabs|what(?:’|')?s open)\b|\b(?:switch|go|jump|bring up|pull up|open) (?:over )?(?:to )?(?:my |the )?(?!this\b|that\b|current\b|new\b|next\b|a\b|an\b)[\w .-]+? tab\b|\b(?:on|in|from|of) (?:my |the )(?!this\b|that\b|current\b|new\b)[\w.-]+(?: [\w.-]+)? tab\b/,VISUAL=/\b(screenshot|picture|image|photo|video|looks? like|design|colou?rs?|layout|chart|graph)\b/;
-var ACT=/^(?:please )?(?:click|press|tap|scroll|type|go back|go forward|new tab|close (?:this|the) tab)\b|\b(?:(?:that|this|the|first|second|third|fourth|fifth|top|\d+(?:st|nd|rd|th)?)\s+(?:link|result|button|video|article)|(?:first|second|third|top) result)\b/;
+var ACT=/^(?:please )?(?:click|press|tap|scroll|type|reload|refresh|go back|go forward|new tab|close (?:this|the) tab)\b|\b(?:(?:that|this|the|first|second|third|fourth|fifth|top|\d+(?:st|nd|rd|th)?)\s+(?:link|result|button|video|article)|(?:first|second|third|top) result|(?:next|previous) page)\b/;
 var READ=/\b(?:read|summari[sz]e) (?:this|the) page\b|what(?:’|')?s on (?:this|the) page|search (?:this|the) page/;
 function run(cmd,msg,spoken,then){
   set("thinking");
@@ -326,7 +339,7 @@ function tabsFlow(o,spoken){
     function has(id){return tabs.some(function(t){return t.id===Number(id)})}
     function call(texts){
       return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"tabs",messages:[{role:"user",content:o}],tabs:tabs,texts:texts,history:chist})})
-        .then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(j){return parseAct(j.reply)});
+        .then(function(x){if(!x.ok)throw bad(x);return x.json()}).then(function(j){return parseAct(j.reply)});
     }
     return call(null).then(function(a){
       if(a.action==="switch"&&has(a.tab)){ext({a:"switch",tab:Number(a.tab)}).then(function(){say(a.say||"Switching.",spoken)});return}
@@ -337,14 +350,14 @@ function tabsFlow(o,spoken){
       }
       var t=a.say||"I’m not sure which tab you mean.";remember(o,t);say(t,spoken);
     });
-  }).catch(function(){say("My AI link isn’t connected yet.",spoken)});
+  }).catch(function(e){say(aiMsg(e),spoken)});
 }
 function afterClick(label,q,msg,spoken){
   setTimeout(function(){
     ext({a:"snapshot",q:q}).then(function(r){
       if(!r.ok)throw 0;
       return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:"I just clicked “"+label+"” because the person asked: "+q+". Using the updated page, reply with action answer in one or two short sentences saying what it now shows. Do not click anything else."}],page:r.snap,history:chist})})
-        .then(function(x){if(!x.ok)throw 0;return x.json()})
+        .then(function(x){if(!x.ok)throw bad(x);return x.json()})
         .then(function(j){var a=parseAct(j.reply),t=a.say||msg;chist.push({role:"user",content:q},{role:"assistant",content:t});chist=chist.slice(-6);say(t,spoken)});
     }).catch(function(){say(msg,spoken)});
   },900);
@@ -365,6 +378,7 @@ function doAct(a,snap,spoken,q){
 }
 function control(o,s,spoken,fromScreen){
   var m;
+  if(/^(?:please )?(?:reload|refresh)\b/.test(s))return run({a:"reload"},"Reloading.",spoken);
   if(/\bgo back\b/.test(s))return run({a:"back"},"Going back.",spoken);
   if(/\bgo forward\b/.test(s))return run({a:"forward"},"Going forward.",spoken);
   if(/^(?:open )?(?:a )?new tab$/.test(s))return run({a:"newtab"},"New tab.",spoken);
@@ -375,9 +389,9 @@ function control(o,s,spoken,fromScreen){
     if(!r.ok){if(fromScreen){look("screen",o,spoken);return}say("That’s a Chrome page, like a new tab, and Chrome doesn’t let me touch those. Open a website first, then ask again.",spoken);return}
     var snap=r.snap;if(snap.url!==curUrl){chist=[];curUrl=snap.url}
     return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:o}],page:snap,history:chist})})
-      .then(function(x){if(!x.ok)throw 0;return x.json()})
+      .then(function(x){if(!x.ok)throw bad(x);return x.json()})
       .then(function(j){doAct(parseAct(j.reply),snap,spoken,o)});
-  }).catch(function(){say("My AI link isn’t connected yet.",spoken)});
+  }).catch(function(e){say(aiMsg(e),spoken)});
 }
 
 var jokes=["I would tell you a UDP joke, but you might not get it.","There are 10 kinds of people: those who read binary and those who don’t.","I tried to catch some fog earlier. I mist.","A SQL query walks into a bar, approaches two tables and asks: may I join you?"];
@@ -391,18 +405,75 @@ function calc(s){
 }
 function greeting(){var h=new Date().getHours();return h<5?"Still up.":h<12?"Good morning.":h<18?"Good afternoon.":"Good evening."}
 
+/* more direct commands */
+var quiet=false;
+var SEARCH={youtube:"https://www.youtube.com/results?search_query=",amazon:"https://www.amazon.com/s?k=",wikipedia:"https://en.wikipedia.org/w/index.php?search=",github:"https://github.com/search?q=",reddit:"https://www.reddit.com/search/?q=",spotify:"https://open.spotify.com/search/",maps:"https://www.google.com/maps/search/?api=1&query=",images:"https://www.google.com/search?tbm=isch&q=",news:"https://news.google.com/search?q=",ebay:"https://www.ebay.com/sch/i.html?_nkw=",netflix:"https://www.netflix.com/search?q="};
+Object.assign(SITES,{docs:"docs.google.com","google docs":"docs.google.com",sheets:"sheets.google.com","google sheets":"sheets.google.com",slides:"slides.google.com",photos:"photos.google.com",translate:"translate.google.com",whatsapp:"web.whatsapp.com",instagram:"instagram.com",facebook:"facebook.com",linkedin:"linkedin.com",twitch:"twitch.tv",discord:"discord.com/app",outlook:"outlook.live.com",vercel:"vercel.com/dashboard",stackoverflow:"stackoverflow.com","stack overflow":"stackoverflow.com","youtube music":"music.youtube.com",weather:"weather.com",tiktok:"tiktok.com",pinterest:"pinterest.com",claude:"claude.ai"});
+var U={mile:["l",1609.344],miles:["l",1609.344],mi:["l",1609.344],kilometer:["l",1000],kilometers:["l",1000],km:["l",1000],meter:["l",1],meters:["l",1],m:["l",1],foot:["l",.3048],feet:["l",.3048],ft:["l",.3048],inch:["l",.0254],inches:["l",.0254],centimeter:["l",.01],centimeters:["l",.01],cm:["l",.01],pound:["m",.45359237],pounds:["m",.45359237],lb:["m",.45359237],lbs:["m",.45359237],kilogram:["m",1],kilograms:["m",1],kg:["m",1],ounce:["m",.0283495],ounces:["m",.0283495],oz:["m",.0283495],gram:["m",.001],grams:["m",.001],g:["m",.001],f:["t","f"],fahrenheit:["t","f"],c:["t","c"],celsius:["t","c"]};
+function conv(s){
+  var m=s.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*([a-z]+)\s+(?:to|in|into)\s+([a-z]+)$/);
+  if(!m)return null;
+  var v=parseFloat(m[1]),a=U[m[2]],b=U[m[3]],out;
+  if(!a||!b||a[0]!==b[0])return null;
+  if(a[0]==="t")out=a[1]===b[1]?v:a[1]==="f"?(v-32)*5/9:v*9/5+32;
+  else out=v*a[1]/b[1];
+  return m[1]+" "+m[2]+" is "+(Math.round(out*100)/100)+" "+m[3]+".";
+}
+function timerInfo(){
+  var now=Date.now(),l=timers.filter(function(t){return t.due>now}).sort(function(a,b){return a.due-b.due});
+  if(!l.length)return "Nothing is running.";
+  return l.slice(0,3).map(function(t){
+    var sec=Math.round((t.due-now)/1000),w=sec<90?sec+" seconds":Math.ceil(sec/60)+" minutes";
+    var what=/^Reminder: /.test(t.msg)?t.msg.replace(/^Reminder: /,"").replace(/\.$/,""):"timer";
+    return what+", "+w+" left";
+  }).join(". ")+".";
+}
+function extCmd(s){
+  var m;
+  if(/^(?:go to |switch to )?(?:the )?(?:next|right) tab$/.test(s))return{cmd:{a:"tabstep",dir:1},msg:"Next tab."};
+  if(/^(?:go to |switch to )?(?:the )?(?:previous|prior|left) tab$/.test(s))return{cmd:{a:"tabstep",dir:-1},msg:"Previous tab."};
+  if(/^(?:go to |switch to )?(?:the )?first tab$/.test(s))return{cmd:{a:"tabgo",which:"first"},msg:"First tab."};
+  if(/^(?:go to |switch to )?(?:the )?last tab$/.test(s))return{cmd:{a:"tabgo",which:"last"},msg:"Last tab."};
+  if((m=s.match(/^(?:go to |switch to )?tab (?:number )?(\d+)$/)))return{cmd:{a:"tabgo",which:+m[1]},msg:"Tab "+m[1]+"."};
+  if(/^duplicate (?:this |the )?tab$/.test(s))return{cmd:{a:"duplicate"},msg:"Duplicated."};
+  if((m=s.match(/^(pin|unpin) (?:this |the )?tab$/)))return{cmd:{a:"pin",on:m[1]==="pin"},msg:m[1]==="pin"?"Pinned.":"Unpinned."};
+  if((m=s.match(/^(mute|unmute) (?:this |the )?tab$/)))return{cmd:{a:"mute",on:m[1]==="mute"},msg:m[1]==="mute"?"Tab muted.":"Tab unmuted."};
+  if((m=s.match(/^zoom (in|out)$/)))return{cmd:{a:"zoom",dir:m[1]},msg:"Zooming "+m[1]+"."};
+  if(/^(?:reset zoom|zoom reset|normal zoom|zoom (?:to )?100)$/.test(s))return{cmd:{a:"zoom",dir:"reset"},msg:"Zoom reset."};
+  if((m=s.match(/^(?:find|search for|look for) (.+?) (?:on|in) (?:this|the) page$/))||(m=s.match(/^(?:find (?:on|in) page|search (?:this|the) page for) (.+)$/)))return{cmd:{a:"find",q:m[1]},msg:"Found it.",find:true};
+  if(/^(?:go |make it )?full ?screen$/.test(s))return{cmd:{a:"winstate",state:"fullscreen"},msg:"Full screen."};
+  if(/^(?:exit|leave) full ?screen$/.test(s))return{cmd:{a:"winstate",state:"normal"},msg:"Done."};
+  if(/^minimi[sz]e(?: the)?(?: window)?$/.test(s))return{cmd:{a:"winstate",state:"minimized"},msg:"Minimized."};
+  if(/^maximi[sz]e(?: the)?(?: window)?$/.test(s))return{cmd:{a:"winstate",state:"maximized"},msg:"Maximized."};
+  if(/^(?:open )?(?:a )?new window$/.test(s))return{cmd:{a:"newwindow"},msg:"New window."};
+  if(/^print(?: this| the)?(?: page)?$/.test(s))return{cmd:{a:"print"},msg:"Printing."};
+  if((m=s.match(/^open (?:my |the )?(downloads|history|settings|extensions|bookmarks)$/)))return{cmd:{a:"chromepage",page:m[1]},msg:"Opening "+m[1]+"."};
+  return null;
+}
+
 function handle(q,spoken){
   var o=q.trim().replace(/^(hey |ok |okay )?friday[,.!]?\s*/i,""),s=o.toLowerCase().replace(/[?.!]+$/,""),r,m,d=new Date();
   if(!s){say(greeting(),spoken);return}
+  var dx=extCmd(s);
+  if(dx){
+    if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}
+    run(dx.cmd,dx.msg,spoken,dx.find?function(r){say(r.found?"Found it.":"I can’t find that on this page.",spoken)}:null);
+    return;
+  }
   if(ACT.test(s)){if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}control(o,s,spoken);return}
   if(READ.test(s)&&EXT.ready){control(o,s,spoken);return}
   if(TABQ.test(s)){if(!EXT.ready){say("To see your tabs, install the Friday extension, then reload this page.",spoken);return}tabsFlow(o,spoken);return}
   if(/\b(timers?|reminders?|remind me|alarm)\b/.test(s)){timer(o,spoken);return}
   if(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\b/.test(s)){mail(o,spoken);return}
-  if((m=s.match(/^(?:open|go to|pull up|launch|visit)\s+(?:the\s+)?(.+?)(?:\s+(?:website|site|page|app))?$/))){
-    var n=m[1],u=SITES[n]?"https://"+SITES[n]:/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(n)?"https://"+n:"https://www.google.com/search?q="+enc(n);
-    act(u,"Opening "+n,spoken);return;
+  if((m=s.match(/^(open|go to|navigate to|take me to|pull up|launch|visit)\s+(?:the\s+)?(.+?)(?:\s+(?:website|site|page|app))?$/))){
+    var n=m[2].replace(/^my /,""),same=/^(go to|navigate to|take me to)$/.test(m[1]),u=SITES[n]?"https://"+SITES[n]:/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(n)?"https://"+n:"https://www.google.com/search?q="+enc(n);
+    act(u,(same?"Going to ":"Opening ")+n,spoken,same);return;
   }
+  if((m=s.match(/^search (youtube|amazon|wikipedia|github|reddit|spotify|maps|ebay|netflix|images|news) (?:for )?(.+)$/))){act(SEARCH[m[1]]+enc(m[2]),"Searching "+m[1]+" for "+m[2],spoken);return}
+  if((m=s.match(/^(?:show me |find |get )?(?:images?|pictures?|photos?) of (.+)$/))){act(SEARCH.images+enc(m[1]),"Pulling up images of "+m[1],spoken);return}
+  if((m=s.match(/^(?:what(?:’|')?s |what is |how(?:’|')?s )?(?:the )?(?:weather|forecast)(?: (?:like )?(?:in|for|at) (.+))?$/))){act("https://www.google.com/search?q="+enc("weather "+(m[1]||"")),"Pulling up the weather",spoken);return}
+  if((m=s.match(/^(?:latest |top )?news(?: (?:about|on) (.+))?$/))){act(m[1]?SEARCH.news+enc(m[1]):"https://news.google.com","Opening the news",spoken);return}
+  if((m=s.match(/^play\s+(.+?)\s+on spotify$/))){act(SEARCH.spotify+enc(m[1]),"Searching Spotify for "+m[1],spoken);return}
   if((m=s.match(/^(?:search(?: the web)?(?: for)?|google|look up|look for)\s+(.+)$/))){act("https://www.google.com/search?q="+enc(m[1]),"Searching for "+m[1],spoken);return}
   if((m=s.match(/^play\s+(.+?)(?:\s+on youtube)?$/))){act("https://www.youtube.com/results?search_query="+enc(m[1]),"Playing "+m[1],spoken);return}
   if((m=s.match(/^(?:directions to|navigate to|map of)\s+(.+)$/))){act("https://www.google.com/maps/search/?api=1&query="+enc(m[1]),"Pulling up "+m[1],spoken);return}
@@ -415,6 +486,16 @@ function handle(q,spoken){
   else if(/^(who are you|what(’|')?s your name|what are you)$/.test(s))r="I’m Friday.";
   else if(/^(tell me a joke|a joke|joke|another joke)$/.test(s))r=jokes[Math.floor(Math.random()*jokes.length)];
   else if(/^thanks?( you)?$/.test(s))r="Anytime.";
+  else if(/^(?:flip|toss) (?:a )?coin$/.test(s))r=Math.random()<.5?"Heads.":"Tails.";
+  else if((m=s.match(/^roll (?:a |an )?(?:die|dice|d(\d+))$/)))r="You rolled a "+(1+Math.floor(Math.random()*(+m[1]||6)))+".";
+  else if((m=s.match(/^(?:pick|give me) (?:a )?(?:random )?number (?:between|from) (-?\d+) (?:and|to) (-?\d+)$/))){var lo=Math.min(+m[1],+m[2]),hi=Math.max(+m[1],+m[2]);r=String(lo+Math.floor(Math.random()*(hi-lo+1)))}
+  else if((m=conv(s))!==null)r=m;
+  else if(/^(?:how much time(?: is)? left|what timers(?: do i have)?|any timers|list (?:my )?timers)$/.test(s))r=timerInfo();
+  else if(/^(?:be quiet|stay quiet|mute yourself|text only|stop talking|silent mode)$/.test(s)){quiet=true;try{speechSynthesis.cancel()}catch(e){}r="Okay, I’ll stay quiet."}
+  else if(/^(?:unmute yourself|talk to me|voice on|you can talk|speak again)$/.test(s)){quiet=false;r="I’m back."}
+  else if(/^(?:stop listening|go to sleep|good ?night|that(?:’|')?s all|goodbye|bye)$/.test(s)){if(armed){listen(false);return}r="Okay."}
+  else if(/^(?:forget (?:that|everything|it)|start over|clear (?:the )?(?:chat|memory|history)|new conversation)$/.test(s)){hist=[];chist=[];r="Okay, fresh start."}
+  else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: open YouTube, timer for 5 minutes, next tab, or look at my screen.";
   else if((m=calc(s))!==null)r=m;
   if(r!==undefined){set("thinking");setTimeout(function(){say(r,spoken)},350);return}
   ask(o,spoken);
