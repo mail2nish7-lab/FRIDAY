@@ -123,11 +123,11 @@ function openPip(){
     d.body.style.cssText="margin:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:.4rem;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:Jost,'Helvetica Neue',Arial,sans-serif;font-weight:300";
     d.body.append(hud,out);
     hud.style.width="88%";out.style.fontSize="1rem";out.style.minHeight="2.4em";
-    startLoop();
+    startLoop();buildRec();
     w.addEventListener("pagehide",function(){
       pip=null;var mn=document.querySelector("main");
       mn.prepend(out);mn.prepend(hud);hud.style.width="";out.style.fontSize="";out.style.minHeight="";
-      startLoop();
+      startLoop();buildRec();
     });
   }).catch(function(){});
 }
@@ -313,7 +313,7 @@ function run(cmd,msg,spoken,then){
   ext(cmd).then(function(r){
     if(r.ok){if(then)then(r);else say(msg,spoken);return}
     if(r.blocked){say("That looks like a purchase or something hard to undo, so I’ll leave it to you.",spoken);return}
-    say(r.error==="timeout"||r.error==="reload"||r.error==="ext"?"The extension didn’t answer. Reload it, then reload this page.":"I can’t reach that tab. Click the website you want first, then ask again.",spoken);
+    say(r.error==="timeout"||r.error==="reload"||r.error==="ext"?"The extension didn’t answer. Reload it, then reload this page.":r.error==="unsupported"?"That’s a Chrome page, like a new tab, and Chrome doesn’t let me touch those. Open a website first, then ask again.":"I couldn’t do that on this page.",spoken);
   });
 }
 function parseAct(t){try{return JSON.parse(String(t).match(/\{[\s\S]*\}/)[0])}catch(e){return{action:"answer",say:String(t||"").slice(0,300)}}}
@@ -372,7 +372,7 @@ function control(o,s,spoken,fromScreen){
   if((m=s.match(/\bscroll\b.*?\b(down|up|top|bottom)\b/)))return run({a:"scroll",dir:m[1]},"Scrolling "+m[1]+".",spoken);
   set("thinking");out.style.opacity=.55;out.textContent="Reading the page…";
   ext({a:"snapshot",q:o}).then(function(r){
-    if(!r.ok){if(fromScreen){look("screen",o,spoken);return}say("I can’t reach that tab. Click the website you want first, then ask again.",spoken);return}
+    if(!r.ok){if(fromScreen){look("screen",o,spoken);return}say("That’s a Chrome page, like a new tab, and Chrome doesn’t let me touch those. Open a website first, then ask again.",spoken);return}
     var snap=r.snap;if(snap.url!==curUrl){chist=[];curUrl=snap.url}
     return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"control",messages:[{role:"user",content:o}],page:snap,history:chist})})
       .then(function(x){if(!x.ok)throw 0;return x.json()})
@@ -459,9 +459,12 @@ function stopKeep(){
 }
 setInterval(function(){if(armed&&!recOn&&!pausedForSpeech)startRec()},3000);
 document.addEventListener("visibilitychange",function(){if(armed)setTimeout(startRec,200)});
-if(SR){
-  mic.hidden=false;
-  rec=new SR();rec.lang=navigator.language||"en-US";rec.continuous=true;rec.interimResults=true;
+function recCtor(){var w=pip||window;return w.SpeechRecognition||w.webkitSpeechRecognition||SR}
+function buildRec(){
+  var C=recCtor();if(!C)return;
+  try{if(rec){rec.onend=null;rec.onresult=null;rec.onerror=null;rec.abort()}}catch(e){}
+  recOn=false;
+  rec=new C();rec.lang=navigator.language||"en-US";rec.continuous=true;rec.interimResults=true;
   rec.onresult=function(e){
     for(var i=e.resultIndex;i<e.results.length;i++){
       var r=e.results[i],tx=r[0].transcript.trim();
@@ -475,8 +478,9 @@ if(SR){
     else if(e.error==="network"){armed=false;mic.classList.remove("on");say("Voice needs an internet connection.",false)}
   };
   rec.onend=function(){recOn=false;if(armed&&!pausedForSpeech)setTimeout(startRec,250)};
-  mic.addEventListener("click",function(){listen(!armed)});
+  if(armed)setTimeout(startRec,300);
 }
+if(SR){mic.hidden=false;buildRec();mic.addEventListener("click",function(){listen(!armed)})}
 hud.addEventListener("click",function(){try{speechSynthesis.cancel()}catch(e){}});
 
 postMessage({src:"friday-app",type:"ping"},location.origin);
