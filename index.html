@@ -58,6 +58,14 @@ svg.hot{filter:drop-shadow(0 0 10px var(--glow))}
 </main>
 <script>
 (function(){
+var _f=window.fetch.bind(window);
+function fetch(u,o){
+  if(u==="/api/chat"||u==="/api/speak"){
+    var c=new AbortController(),t=setTimeout(function(){c.abort()},30000);
+    return _f(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);return r},function(){clearTimeout(t);var er=new Error("timeout");er.timeout=true;er.st=0;throw er});
+  }
+  return _f(u,o);
+}
 var out=document.getElementById("out"),inp=document.getElementById("in"),mic=document.getElementById("mic"),hud=document.getElementById("hud");
 var state="idle",speed=1,tspeed=1,t=0,last=0;
 var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -175,16 +183,44 @@ function say(txt,speak,link){
     if(link){out.appendChild(document.createElement("br"));var a=document.createElement("a");a.textContent=link.label;if(link.fn){a.href="#";a.onclick=function(ev){ev.preventDefault();link.fn()}}else{a.href=link.url;a.target="_blank";a.rel="noopener"}out.appendChild(a)}
     out.style.opacity=1;out.scrollTop=0;
   },180);
-  if(speak&&"speechSynthesis" in window){
-    try{
-      pauseRec();
-      speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(txt),id=++spkId;
-      u.onstart=function(){set("speaking")};
-      u.onend=u.onerror=function(){if(id===spkId)done(true)};
-      whenVoices(function(){if(id!==spkId)return;var v=voice();if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)});
-    }catch(e){done(true)}
-  }else done(false);
+  if(speak&&useFish())speakFish(txt);
+  else if(speak&&"speechSynthesis" in window)browserSpeak(txt,++spkId);
+  else done(false);
+}
+var fishEnabled=false,fishPref=true,curAudio=null;
+try{fishPref=localStorage.getItem("fr_fish")!=="0"}catch(e){}
+function useFish(){return fishEnabled&&fishPref}
+function stopAudio(){if(curAudio){try{curAudio.pause()}catch(e){}curAudio=null}}
+function silence(){
+  try{speechSynthesis.cancel()}catch(e){}
+  if(curAudio){stopAudio();spkId++;done(false)}
+}
+function browserSpeak(txt,id){
+  try{
+    pauseRec();
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(txt);
+    u.onstart=function(){set("speaking")};
+    u.onend=u.onerror=function(){if(id===spkId)done(true)};
+    whenVoices(function(){if(id!==spkId)return;var v=voice();if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)});
+  }catch(e){done(true)}
+}
+function speakFish(txt){
+  var id=++spkId;
+  pauseRec();try{speechSynthesis.cancel()}catch(e){}stopAudio();
+  fetch("/api/speak",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:txt.slice(0,500)})})
+    .then(function(r){if(!r.ok)throw bad(r);return r.blob()})
+    .then(function(b){
+      if(id!==spkId)return;
+      var a=new Audio(URL.createObjectURL(b));curAudio=a;
+      a.onplay=function(){set("speaking")};
+      a.onended=a.onerror=function(){if(id===spkId){curAudio=null;done(true)}};
+      return a.play();
+    }).catch(function(e){
+      if(id!==spkId)return;
+      if(e&&e.st&&e.st!==429)fishEnabled=false;
+      browserSpeak(txt,id);
+    });
 }
 function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.8);o.start();o.stop(a.currentTime+.8)}catch(e){}}
 function notify(t){try{if("Notification" in window&&Notification.permission==="granted")new Notification("Friday",{body:t})}catch(e){}}
@@ -240,14 +276,14 @@ function mail(o,spoken){
 
 /* real AI through /api/chat */
 function bad(x){var e=new Error("ai");e.st=x.status;return e}
-function aiMsg(e){var st=e&&e.st;return st===429?"I’ve hit my AI’s free usage limit. Give it a minute, then ask again.":st===413?"That page was too much for my AI to read in one go.":st===503?"My AI isn’t set up yet. Check the settings in Vercel.":"My AI link isn’t connected yet."}
+function aiMsg(e){if(e&&e.timeout)return "My AI took too long to answer. Try again.";var st=e&&e.st;return st===429?"I’ve hit my AI’s free usage limit. Give it a minute, then ask again.":st===413?"That page was too much for my AI to read in one go.":st===503?"My AI isn’t set up yet. Check the settings in Vercel.":"My AI link isn’t connected yet."}
 function ask(q,spoken,img){
   set("thinking");
   hist.push({role:"user",content:q});hist=hist.slice(-10);
   fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(img?{messages:hist,image:img}:{messages:hist})})
     .then(function(r){if(!r.ok)throw bad(r);return r.json()})
     .then(function(j){if(!j.reply)throw 0;hist.push({role:"assistant",content:j.reply});say(j.reply,spoken)})
-    .catch(function(e){hist.pop();if(e&&(e.st===429||e.st===413||e.st===503)){say(aiMsg(e),spoken);return}say(img?"I couldn’t read the image. Your AI model may not support images.":"My AI link isn’t connected yet. I can still do timers, email, searches and quick math.",spoken)});
+    .catch(function(e){hist.pop();if(e&&(e.timeout||e.st===429||e.st===413||e.st===503)){say(aiMsg(e),spoken);return}say(img?"I couldn’t read the image. Your AI model may not support images.":"My AI link isn’t connected yet. I can still do timers, email, searches and quick math.",spoken)});
 }
 
 /* camera + screen */
@@ -455,6 +491,7 @@ function extCmd(s){
   return null;
 }
 
+var CTLX=/\b(?:(?:do|can|could) (?:you|u|ya) (?:see|find|spot)|find|spot)\b.*\b(?:open|click|press|select|go to)\b/;
 function handle(q,spoken){
   var o=q.trim().replace(/^(hey |ok |okay )?friday[,.!]?\s*/i,""),s=o.toLowerCase().replace(/[?.!]+$/,""),r,m,d=new Date();
   if(!s){say(greeting(),spoken);return}
@@ -466,6 +503,7 @@ function handle(q,spoken){
   }
   if(ACT.test(s)){if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}control(o,s,spoken);return}
   if(READ.test(s)&&EXT.ready){control(o,s,spoken);return}
+  if(EXT.ready&&CTLX.test(s)){control(o,s,spoken);return}
   if((m=s.match(/^(?:please )?(?:on|in|using) (?:a |another |the )?(?:sep[ae]rate|new|different|other) tab,?\s*(.+)$/)))return handle(m[1],spoken);
   if(/\b(?:book|make|get|find|need|want)\b.*\breserv\w*\b|\b(?:book|get|find) (?:me )?(?:a )?table for\b|\bbook (?:me )?(?:a )?(?:dinner|lunch|brunch)\b/.test(s)){act("https://www.opentable.com/","Opening OpenTable. You’ll pick the time and confirm there",spoken);return}
   if(/\b(?:book|find|search|look for)\b.*\bflights?\b/.test(s)){act("https://www.google.com/travel/flights","Opening Google Flights",spoken);return}
@@ -499,12 +537,14 @@ function handle(q,spoken){
   else if((m=s.match(/^(?:pick|give me) (?:a )?(?:random )?number (?:between|from) (-?\d+) (?:and|to) (-?\d+)$/))){var lo=Math.min(+m[1],+m[2]),hi=Math.max(+m[1],+m[2]);r=String(lo+Math.floor(Math.random()*(hi-lo+1)))}
   else if((m=conv(s))!==null)r=m;
   else if(/^(?:how much time(?: is)? left|what timers(?: do i have)?|any timers|list (?:my )?timers)$/.test(s))r=timerInfo();
-  else if(/^(?:be quiet|stay quiet|mute yourself|text only|stop talking|silent mode)$/.test(s)){quiet=true;try{speechSynthesis.cancel()}catch(e){}r="Okay, I’ll stay quiet."}
+  else if(/^(?:be quiet|stay quiet|mute yourself|text only|stop talking|silent mode)$/.test(s)){quiet=true;silence();r="Okay, I’ll stay quiet."}
   else if(/^(?:unmute yourself|talk to me|voice on|you can talk|speak again)$/.test(s)){quiet=false;r="I’m back."}
   else if(/^(?:stop listening|go to sleep|good ?night|that(?:’|')?s all|goodbye|bye)$/.test(s)){if(armed){listen(false);return}r="Okay."}
   else if(/^(?:forget (?:that|everything|it)|start over|clear (?:the )?(?:chat|memory|history)|new conversation)$/.test(s)){hist=[];chist=[];r="Okay, fresh start."}
   else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: open YouTube, timer for 5 minutes, next tab, or look at my screen.";
-  else if(/^(?:change|switch|next|try another) (?:your )?voice$/.test(s)){if(!nextVoice()){r="I can’t find another voice on this device."}else{say("How does this one sound?",true);return}}
+  else if(/^(?:use|switch to) (?:the |my )?(?:old|browser|default|normal|original) voice$/.test(s)){fishPref=false;try{localStorage.setItem("fr_fish","0")}catch(e){}say("Back to my browser voice.",true);return}
+  else if(/^(?:use|switch to) (?:the |my )?(?:fish|new|natural|realistic) voice$/.test(s)){fishPref=true;try{localStorage.removeItem("fr_fish")}catch(e){}if(!fishEnabled){r="The Fish voice isn’t set up yet."}else{say("Here’s my Fish voice. How does it sound?",true);return}}
+  else if(/^(?:change|switch|next|try another) (?:your )?voice$/.test(s)){if(useFish()){r="I’m using my Fish voice. To change it, pick a different voice ID in Vercel."}else if(!nextVoice()){r="I can’t find another voice on this device."}else{say("How does this one sound?",true);return}}
   else if(/^(?:reset|default) (?:your )?voice$/.test(s)){try{localStorage.removeItem("fr_voice")}catch(e){}say("Back to my usual voice.",true);return}
   else if((m=calc(s))!==null)r=m;
   if(r!==undefined){set("thinking");setTimeout(function(){say(r,spoken)},350);return}
@@ -572,8 +612,9 @@ function buildRec(){
   if(armed)setTimeout(startRec,300);
 }
 if(SR){mic.hidden=false;buildRec();mic.addEventListener("click",function(){listen(!armed)})}
-hud.addEventListener("click",function(){try{speechSynthesis.cancel()}catch(e){}});
+hud.addEventListener("click",silence);
 
+fetch("/api/speak").then(function(r){return r.json()}).then(function(j){fishEnabled=!!(j&&j.enabled)}).catch(function(){});
 postMessage({src:"friday-app",type:"ping"},location.origin);
 out.textContent=greeting();
 setInterval(sendState,5000);setTimeout(stat,2000);startLoop();

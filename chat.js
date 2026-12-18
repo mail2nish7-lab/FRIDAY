@@ -77,13 +77,13 @@ module.exports = async (req, res) => {
     max_tokens: (control || tabsMode) ? 600 : 1000,
     temperature: (control || tabsMode) ? 0 : 0.6
   };
-  // Some providers (Groq reasoning models) can hide their thinking so only the answer comes back.
-  const extras = /groq\.com/.test(base) ? { reasoning_format: "hidden" } : {};
+  // Groq reasoning models: try turning thinking off (fast), then hiding it, then plain.
+  const tries = /groq\.com/.test(base) ? [{ reasoning_effort: "none" }, { reasoning_format: "hidden" }, {}] : [{}];
   const url = base.replace(/\/$/, "") + "/chat/completions";
   const call = b => fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key }, body: JSON.stringify(b) });
   try {
-    let r = await call({ ...payload, ...extras });
-    if (!r.ok && r.status === 400 && Object.keys(extras).length) r = await call(payload);
+    let r;
+    for (const ex of tries) { r = await call({ ...payload, ...ex }); if (r.ok || r.status !== 400) break; }
     if (!r.ok) return res.status(r.status === 429 || r.status === 413 ? r.status : 502).json({ error: "upstream", status: r.status });
     const j = await r.json();
     const reply = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
