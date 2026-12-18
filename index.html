@@ -504,6 +504,7 @@ function handle(q,spoken){
   if(ACT.test(s)){if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}control(o,s,spoken);return}
   if(READ.test(s)&&EXT.ready){control(o,s,spoken);return}
   if(EXT.ready&&CTLX.test(s)){control(o,s,spoken);return}
+  if(EXT.ready&&/^(?:what do you see|(?:do|can|could) (?:you|u|ya) see\b)/.test(s)&&!/\b(?:camera|webcam|in front of me|my face|holding|see me)\b/.test(s)){control(o,s,spoken);return}
   if((m=s.match(/^(?:please )?(?:on|in|using) (?:a |another |the )?(?:sep[ae]rate|new|different|other) tab,?\s*(.+)$/)))return handle(m[1],spoken);
   if(/\b(?:book|make|get|find|need|want)\b.*\breserv\w*\b|\b(?:book|get|find) (?:me )?(?:a )?table for\b|\bbook (?:me )?(?:a )?(?:dinner|lunch|brunch)\b/.test(s)){act("https://www.opentable.com/","Opening OpenTable. You’ll pick the time and confirm there",spoken);return}
   if(/\b(?:book|find|search|look for)\b.*\bflights?\b/.test(s)){act("https://www.google.com/travel/flights","Opening Google Flights",spoken);return}
