@@ -139,6 +139,21 @@ function openPip(){
     });
   }).catch(function(){});
 }
+var buddy=false;
+function buddyOn(spoken){
+  if(!armed){say("Turn on listening first, then say buddy mode.",spoken);return}
+  if(!window.documentPictureInPicture){say("Your browser can’t float a mini window. Chrome or Edge on a computer can.",spoken);return}
+  buddy=true;
+  var auto=false;
+  try{navigator.mediaSession.setActionHandler("enterpictureinpicture",function(){if(buddy)openPip()});auto=true}catch(e){}
+  openPip();
+  if(auto)say("Buddy mode on. I’ll follow you when you switch tabs.",spoken);
+  else say("Buddy mode on.",spoken,{fn:openPip,label:"Open mini window"});
+}
+function buddyOff(spoken){
+  buddy=false;try{navigator.mediaSession.setActionHandler("enterpictureinpicture",null)}catch(e){}
+  closePip();say("Buddy mode off.",spoken);
+}
 function closePip(){if(pip){try{pip.close()}catch(e){}}}
 
 /* ---- assistant ---- */
@@ -542,11 +557,13 @@ function handle(q,spoken){
   else if(/^(?:unmute yourself|talk to me|voice on|you can talk|speak again)$/.test(s)){quiet=false;r="I’m back."}
   else if(/^(?:stop listening|go to sleep|good ?night|that(?:’|')?s all|goodbye|bye)$/.test(s)){if(armed){listen(false);return}r="Okay."}
   else if(/^(?:forget (?:that|everything|it)|start over|clear (?:the )?(?:chat|memory|history)|new conversation)$/.test(s)){hist=[];chist=[];r="Okay, fresh start."}
-  else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: open YouTube, timer for 5 minutes, next tab, or look at my screen.";
+  else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: open YouTube, timer for 5 minutes, next tab, or buddy mode to have me follow you across tabs.";
   else if(/^(?:use|switch to) (?:the |my )?(?:old|browser|default|normal|original) voice$/.test(s)){fishPref=false;try{localStorage.setItem("fr_fish","0")}catch(e){}say("Back to my browser voice.",true);return}
   else if(/^(?:use|switch to) (?:the |my )?(?:fish|new|natural|realistic) voice$/.test(s)){fishPref=true;try{localStorage.removeItem("fr_fish")}catch(e){}if(!fishEnabled){r="The Fish voice isn’t set up yet."}else{say("Here’s my Fish voice. How does it sound?",true);return}}
   else if(/^(?:change|switch|next|try another) (?:your )?voice$/.test(s)){if(useFish()){r="I’m using my Fish voice. To change it, pick a different voice ID in Vercel."}else if(!nextVoice()){r="I can’t find another voice on this device."}else{say("How does this one sound?",true);return}}
   else if(/^(?:reset|default) (?:your )?voice$/.test(s)){try{localStorage.removeItem("fr_voice")}catch(e){}say("Back to my usual voice.",true);return}
+  else if(/^(?:buddy mode|follow me|be my buddy|buddy up|mini mode)$/.test(s)){buddyOn(spoken);return}
+  else if(/^(?:stop following me|buddy mode off|exit buddy mode|stop buddy mode|normal mode|close (?:the )?mini window)$/.test(s)){buddyOff(spoken);return}
   else if((m=calc(s))!==null)r=m;
   if(r!==undefined){set("thinking");setTimeout(function(){say(r,spoken)},350);return}
   ask(o,spoken);
@@ -577,8 +594,8 @@ function hear(tx){
 }
 function listen(on){
   armed=on;mic.classList.toggle("on",on);mic.setAttribute("aria-pressed",on?"true":"false");
-  if(on){ctxA();keepAlive();startRec();openPip();say("Listening. Say “Friday” to wake me.",false)}
-  else{closePip();stopKeep();awakeUntil=0;recOn=false;try{rec.abort()}catch(e){}say("Listening off.",false)}
+  if(on){ctxA();keepAlive();startRec();say("Listening. Say “Friday” to wake me.",false)}
+  else{buddy=false;try{navigator.mediaSession.setActionHandler("enterpictureinpicture",null)}catch(e){}closePip();stopKeep();awakeUntil=0;recOn=false;try{rec.abort()}catch(e){}say("Listening off.",false)}
 }
 var keep=null,lockRel=null;
 function keepAlive(){
