@@ -15,24 +15,37 @@
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef3f7;--ink:#14202b;--dim:#6b7a88;--ring:#2b7fc4;--accent:#2a8a9a;--glow:rgba(43,127,196,.3);--line:#c4d0da;
+:root{--bg:#eef3f7;--ink:#14202b;--dim:#6b7a88;--ring:#2b7fc4;--accent:#2a8a9a;--glow:rgba(43,127,196,.3);--line:#c4d0da;--panel:rgba(43,127,196,.06);--pline:rgba(43,127,196,.2);
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){--bg:#0a1119;--ink:#eef7ff;--dim:#7d8ea0;--ring:#a8d8ff;--accent:#5fb7c9;--glow:rgba(168,216,255,.55);--line:#243242;color-scheme:dark}
+  :root:not([data-theme="light"]){--bg:#0a1119;--ink:#eef7ff;--dim:#7d8ea0;--ring:#a8d8ff;--accent:#5fb7c9;--glow:rgba(168,216,255,.55);--line:#243242;--panel:rgba(168,216,255,.06);--pline:rgba(168,216,255,.16);color-scheme:dark}
 }
-:root[data-theme="dark"]{--bg:#0a1119;--ink:#eef7ff;--dim:#7d8ea0;--ring:#a8d8ff;--accent:#5fb7c9;--glow:rgba(168,216,255,.55);--line:#243242;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#0a1119;--ink:#eef7ff;--dim:#7d8ea0;--ring:#a8d8ff;--accent:#5fb7c9;--glow:rgba(168,216,255,.55);--line:#243242;--panel:rgba(168,216,255,.06);--pline:rgba(168,216,255,.16);color-scheme:dark}
 html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Jost","Helvetica Neue",Arial,sans-serif;font-weight:300}
-main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;padding:1.5rem;max-width:42rem;margin:0 auto}
+main{min-height:100%;display:grid;grid-template-columns:240px minmax(0,1fr) 280px;gap:1.5rem;align-items:center;padding:1.5rem;max-width:1180px;margin:0 auto}
+#center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;min-width:0}
+.col{display:flex;flex-direction:column;gap:.7rem}
+.col h2{margin:0 0 .2rem;font-size:.75rem;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.qa,.chip{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--pline);cursor:pointer;transition:border-color .2s}
+.qa{font-size:.9rem;border-radius:12px;padding:.62rem .85rem;text-align:left}
+.qa:hover,.chip:hover{border-color:var(--ring)}
+.qa:focus-visible,.chip:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--pline);border-radius:16px;padding:1rem 1.1rem}
+.pt{margin:0 0 .25rem;font-size:.9rem;line-height:1.4;overflow-wrap:anywhere}.pt:last-child{margin-bottom:0}.dim{color:var(--dim)}
+#chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{font-size:.75rem;border-radius:99px;padding:.3rem .7rem;color:var(--dim)}.chip.on{color:var(--ring);border-color:var(--ring)}
+@media (max-width:1000px){main{grid-template-columns:1fr;max-width:34rem;align-items:start}#center{order:-1}}
 svg{width:min(86vw,400px);height:auto;display:block;overflow:visible;filter:drop-shadow(0 0 4px var(--glow));transition:filter .4s}
+#hud{width:min(86vw,320px)}
 svg.hot{filter:drop-shadow(0 0 10px var(--glow))}
 .ring{fill:none;stroke:var(--ring)}
 .acc{fill:none;stroke:var(--accent)}
 .cut{fill:none;stroke:var(--bg)}
-#out{margin:0;min-height:2.6em;text-align:center;font-size:clamp(1.15rem,3.6vw,1.5rem);font-weight:200;line-height:1.3;letter-spacing:.01em;transition:opacity .18s ease;max-width:30ch}
+#out{white-space:pre-line;margin:0;min-height:2.6em;text-align:center;font-size:clamp(1.15rem,3.6vw,1.5rem);font-weight:200;line-height:1.3;letter-spacing:.01em;transition:opacity .18s ease;max-width:30ch}
 #out{max-height:28vh;overflow:auto;scrollbar-width:none}#out a{display:inline-block;margin-top:.5rem;color:var(--ring);font-size:1rem;text-decoration:underline;text-underline-offset:4px}
-.bar{display:flex;align-items:center;gap:.5rem;width:100%;max-width:26rem;border-bottom:1px solid var(--line);transition:border-color .2s}
+.bar{display:flex;align-items:center;gap:.5rem;width:100%;max-width:27rem;border-bottom:1px solid var(--line);transition:border-color .2s}
 .bar:focus-within{border-color:var(--ring)}
 #in{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;font-size:1.05rem;padding:.7rem 0}
 #in::placeholder{color:var(--dim)}
@@ -46,22 +59,41 @@ svg.hot{filter:drop-shadow(0 0 10px var(--glow))}
 </head>
 <body>
 <main>
-  <svg id="hud" viewBox="0 0 400 400" role="img" aria-label="Friday"></svg>
-  <p id="out" aria-live="polite"></p>
-  <div class="bar">
-    <input id="in" type="text" autocomplete="off" placeholder="Ask Friday" aria-label="Message Friday">
-    <button id="mic" type="button" aria-label="Listen for Friday" aria-pressed="false" title="Always listen for “Friday”" hidden>
+  <aside id="left" class="col" aria-label="Quick actions">
+    <h2>Quick actions</h2>
+    <button class="qa" type="button" data-cmd="check my email">Check my email</button>
+    <button class="qa" type="button" data-cmd="what's on my calendar">What’s on my calendar</button>
+    <button class="qa" type="button" data-fill="write an essay about topic in a google doc|topic">Write in a Google doc</button>
+    <button class="qa" type="button" data-cmd="what tabs do i have open">Show my open tabs</button>
+    <button class="qa" type="button" data-fill="do this for me: |">Do a task for me</button>
+    <button class="qa" type="button" data-cmd="buddy mode">Buddy mode</button>
+    <button class="qa" type="button" data-fill="timer for 10 minutes|10">Set a timer</button>
+    <button class="qa" type="button" data-cmd="ping my phone">Ping my phone</button>
+  </aside>
+  <section id="center" aria-label="Friday">
+    <svg id="hud" viewBox="0 0 400 400" role="img" aria-label="Friday"></svg>
+    <p id="out" aria-live="polite"></p>
+    <div class="bar">
+      <input id="in" type="text" autocomplete="off" placeholder="Ask Friday" aria-label="Message Friday">
+      <button id="mic" type="button" aria-label="Listen for Friday" aria-pressed="false" title="Always listen for “Friday”" hidden>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="filter:none;width:20px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
     </button>
-  </div>
-  <div id="st" aria-live="polite"></div>
+    </div>
+    <div id="st" aria-live="polite"></div>
+  </section>
+  <aside id="right" class="col" aria-label="Status">
+    <section class="panel"><h2>Next up</h2><div id="p-cal"></div></section>
+    <section class="panel"><h2>Unread</h2><div id="p-mail"></div></section>
+    <section class="panel"><h2>Running</h2><div id="p-run"></div></section>
+    <div id="chips"><button class="chip" id="c-ext" type="button"></button><button class="chip" id="c-voice" type="button"></button><button class="chip" id="c-vis" type="button"></button><button class="chip" id="c-phone" type="button"></button></div>
+  </aside>
 </main>
 <script>
 (function(){
 var _f=window.fetch.bind(window);
 function fetch(u,o){
   if(u==="/api/chat"||u==="/api/speak"){
-    var c=new AbortController(),t=setTimeout(function(){c.abort()},30000);
+    var c=new AbortController(),t=setTimeout(function(){c.abort()},o&&String(o.body||"").indexOf('"mode":"write"')>-1?90000:30000);
     return _f(u,Object.assign({},o,{signal:c.signal})).then(function(r){clearTimeout(t);return r},function(){clearTimeout(t);var er=new Error("timeout");er.timeout=true;er.st=0;throw er});
   }
   return _f(u,o);
@@ -118,7 +150,8 @@ function startLoop(){
   var id=++loopId;
   (function f(ts){if(id!==loopId)return;frame(ts);if(!reduce)(pip||window).requestAnimationFrame(f)})(performance.now());
 }
-function sendState(){try{postMessage({src:"friday-app",type:"state",state:state},location.origin)}catch(e){}}
+var lastSay="";
+function sendState(){try{postMessage({src:"friday-app",type:"state",state:state,buddy:buddy,text:lastSay},location.origin)}catch(e){}}
 function openPip(){
   if(pip||!window.documentPictureInPicture)return;
   documentPictureInPicture.requestWindow({width:240,height:290}).then(function(w){
@@ -133,7 +166,7 @@ function openPip(){
     hud.style.width="88%";out.style.fontSize="1rem";out.style.minHeight="2.4em";
     startLoop();buildRec();
     w.addEventListener("pagehide",function(){
-      pip=null;var mn=document.querySelector("main");
+      pip=null;var mn=document.getElementById("center");
       mn.prepend(out);mn.prepend(hud);hud.style.width="";out.style.fontSize="";out.style.minHeight="";
       startLoop();buildRec();
     });
@@ -142,16 +175,14 @@ function openPip(){
 var buddy=false;
 function buddyOn(spoken){
   if(!armed){say("Turn on listening first, then say buddy mode.",spoken);return}
-  if(!window.documentPictureInPicture){say("Your browser can’t float a mini window. Chrome or Edge on a computer can.",spoken);return}
-  buddy=true;
+  buddy=true;sendState();
   var auto=false;
-  try{navigator.mediaSession.setActionHandler("enterpictureinpicture",function(){if(buddy)openPip()});auto=true}catch(e){}
-  openPip();
-  if(auto)say("Buddy mode on. I’ll follow you when you switch tabs.",spoken);
-  else say("Buddy mode on.",spoken,{fn:openPip,label:"Open mini window"});
+  try{navigator.mediaSession.setActionHandler("enterpictureinpicture",function(){if(buddy&&!EXT.ready)openPip()});auto=true}catch(e){}
+  if(!EXT.ready&&window.documentPictureInPicture)openPip();
+  say(EXT.ready?"Buddy mode on. I’ll follow you across your tabs.":"Buddy mode on."+(auto?" I’ll float over your tabs when you leave this one.":""),spoken);
 }
 function buddyOff(spoken){
-  buddy=false;try{navigator.mediaSession.setActionHandler("enterpictureinpicture",null)}catch(e){}
+  buddy=false;sendState();try{navigator.mediaSession.setActionHandler("enterpictureinpicture",null)}catch(e){}
   closePip();say("Buddy mode off.",spoken);
 }
 function closePip(){if(pip){try{pip.close()}catch(e){}}}
@@ -191,14 +222,18 @@ function done(spoken){
   if(armed&&spoken)setTimeout(function(){if(!awake()&&state==="listening")set("armed")},8200);
 }
 function say(txt,speak,link){
+  greetOnly=false;
   if(quiet)speak=false;
+  lastSay=String(txt).replace(/\s+/g," ").slice(0,160);
   out.style.opacity=0;
   setTimeout(function(){
     out.textContent=txt;
     if(link){out.appendChild(document.createElement("br"));var a=document.createElement("a");a.textContent=link.label;if(link.fn){a.href="#";a.onclick=function(ev){ev.preventDefault();link.fn()}}else{a.href=link.url;a.target="_blank";a.rel="noopener"}out.appendChild(a)}
     out.style.opacity=1;out.scrollTop=0;
   },180);
-  if(speak&&useFish())speakFish(txt);
+  if(speak&&kPref&&!kw)kStart();
+  if(speak&&useKokoro())speakKokoro(txt);
+  else if(speak&&useFish())speakFish(txt);
   else if(speak&&"speechSynthesis" in window)browserSpeak(txt,++spkId);
   else done(false);
 }
@@ -220,6 +255,41 @@ function browserSpeak(txt,id){
     whenVoices(function(){if(id!==spkId)return;var v=voice();if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)});
   }catch(e){done(true)}
 }
+var kPref=true,kw=null,kReady=false,kBroken=false,kPending={},kProg=0;
+try{kPref=localStorage.getItem("fr_k")!=="0"}catch(e){}
+var KV=["af_heart","af_bella","af_nicole","af_sky","af_sarah","bf_emma","bf_isabella","af_nova","af_jessica","af_kore","af_aoede","bf_alice","bf_lily"];
+function kVoice(){var v="";try{v=localStorage.getItem("fr_kv")||""}catch(e){}return KV.indexOf(v)>=0?v:KV[0]}
+function kNext(){var i=KV.indexOf(kVoice());try{localStorage.setItem("fr_kv",KV[(i+1)%KV.length])}catch(e){}}
+function useKokoro(){return kPref&&kReady&&!kBroken&&!!kw}
+function kStart(){
+  if(kw||kBroken||!kPref||!window.Worker)return;
+  try{kw=new Worker("voice-worker.js",{type:"module"})}catch(e){kBroken=true;return}
+  kw.onmessage=function(e){
+    var d=e.data||{};
+    if(d.type==="progress")kProg=d.pct;
+    else if(d.type==="ready")kReady=true;
+    else if(d.type==="audio"&&kPending[d.id]){var f=kPending[d.id];delete kPending[d.id];f(new Blob([d.buf],{type:"audio/wav"}))}
+    else if(d.type==="error"){if(d.id&&kPending[d.id]){var g=kPending[d.id];delete kPending[d.id];g(null)}else{kBroken=true}}
+  };
+  kw.onerror=function(){kBroken=true;kReady=false};
+  kw.postMessage({type:"warm"});
+}
+function playBlob(b,id,txt){
+  var a=new Audio(URL.createObjectURL(b));curAudio=a;
+  a.onplay=function(){set("speaking")};
+  a.onended=a.onerror=function(){if(id===spkId){curAudio=null;done(true)}};
+  var p=a.play();
+  if(p&&p.catch)p.catch(function(){if(id===spkId)browserSpeak(txt,id)});
+}
+function shortText(t){t=String(t).replace(/\s+/g," ").trim();if(t.length<=320)return t;var c=t.slice(0,320),i=Math.max(c.lastIndexOf(". "),c.lastIndexOf("? "),c.lastIndexOf("! "));return i>80?c.slice(0,i+1):c}
+function speakKokoro(txt){
+  var id=++spkId;
+  pauseRec();try{speechSynthesis.cancel()}catch(e){}stopAudio();
+  var kid=Math.random().toString(36).slice(2),fin=false;
+  var tm=setTimeout(function(){if(fin)return;fin=true;delete kPending[kid];if(id===spkId)browserSpeak(txt,id)},20000);
+  kPending[kid]=function(b){if(fin)return;fin=true;clearTimeout(tm);if(id!==spkId)return;if(!b){browserSpeak(txt,id);return}playBlob(b,id,txt)};
+  kw.postMessage({type:"say",id:kid,text:shortText(txt),voice:kVoice()});
+}
 function speakFish(txt){
   var id=++spkId;
   pauseRec();try{speechSynthesis.cancel()}catch(e){}stopAudio();
@@ -227,10 +297,7 @@ function speakFish(txt){
     .then(function(r){if(!r.ok)throw bad(r);return r.blob()})
     .then(function(b){
       if(id!==spkId)return;
-      var a=new Audio(URL.createObjectURL(b));curAudio=a;
-      a.onplay=function(){set("speaking")};
-      a.onended=a.onerror=function(){if(id===spkId){curAudio=null;done(true)}};
-      return a.play();
+      playBlob(b,id,txt);
     }).catch(function(e){
       if(id!==spkId)return;
       if(e&&e.st&&e.st!==429)fishEnabled=false;
@@ -262,7 +329,7 @@ function dur(s){
 function arm(t){
   setTimeout(function(){
     var i=timers.indexOf(t);if(i<0)return;
-    timers.splice(i,1);save();beep();notify(t.msg);say(t.msg,true);
+    timers.splice(i,1);save();beep();notify(t.msg);if(phoneOn)phone(t.msg,true);say(t.msg,true);
   },Math.max(t.due-Date.now(),0));
 }
 function timer(o,spoken){
@@ -333,16 +400,18 @@ function shrink(url){
     im.onerror=rej;im.src=url;
   });
 }
+var vision=true;try{vision=localStorage.getItem("fr_vision")!=="0"}catch(e){}
 function look(kind,q,spoken){
+  if(!vision){say("My vision is off, so I won’t use the camera or take screenshots. Say “turn on vision” to allow it.",spoken);return}
   var md=navigator.mediaDevices;
   function go(){
-    set("thinking");out.style.opacity=.55;out.textContent="Looking…";
+    set("thinking");out.style.opacity=.55;out.textContent=kind==="screen"?"Taking a screenshot…":"Using the camera…";
     grab(kind).then(function(img){ask(q,spoken,img)}).catch(function(){
       say(kind==="screen"?"I couldn’t capture the screen. The share may have been cancelled.":"I couldn’t use the camera. Check the permission in your browser settings.",spoken);
     });
   }
   if(kind==="screen"&&EXT.ready){
-    set("thinking");out.style.opacity=.55;out.textContent="Looking…";
+    set("thinking");out.style.opacity=.55;out.textContent=kind==="screen"?"Taking a screenshot…":"Using the camera…";
     ext({a:"capture"}).then(function(r){
       if(r.ok&&r.img)return shrink(r.img).then(function(img){ask(q,spoken,img)});
       say("I can’t see that tab. Click on a regular website first, then ask again.",spoken);
@@ -364,7 +433,7 @@ addEventListener("message",function(e){
   if(d.type==="ready"){EXT.ready=true;stat()}
   else if(d.type==="res"&&pend[d.id]){pend[d.id](d.res);delete pend[d.id]}
 });
-function stat(){var el=document.getElementById("st");if(el)el.textContent=EXT.ready?"● Extension connected":"○ Extension not connected"}
+function stat(){var el=document.getElementById("st");if(el)el.textContent=EXT.ready?"● Extension connected":"○ Extension not connected";if(typeof drawChips==="function")drawChips()}
 function ext(cmd){
   return new Promise(function(res){
     if(!EXT.ready){res({ok:false,error:"noext"});return}
@@ -463,7 +532,7 @@ function greeting(){var h=new Date().getHours();return h<5?"Still up.":h<12?"Goo
 /* more direct commands */
 var quiet=false;
 var SEARCH={youtube:"https://www.youtube.com/results?search_query=",amazon:"https://www.amazon.com/s?k=",wikipedia:"https://en.wikipedia.org/w/index.php?search=",github:"https://github.com/search?q=",reddit:"https://www.reddit.com/search/?q=",spotify:"https://open.spotify.com/search/",maps:"https://www.google.com/maps/search/?api=1&query=",images:"https://www.google.com/search?tbm=isch&q=",news:"https://news.google.com/search?q=",ebay:"https://www.ebay.com/sch/i.html?_nkw=",netflix:"https://www.netflix.com/search?q="};
-Object.assign(SITES,{docs:"docs.google.com","google docs":"docs.google.com",sheets:"sheets.google.com","google sheets":"sheets.google.com",slides:"slides.google.com",photos:"photos.google.com",translate:"translate.google.com",whatsapp:"web.whatsapp.com",instagram:"instagram.com",facebook:"facebook.com",linkedin:"linkedin.com",twitch:"twitch.tv",discord:"discord.com/app",outlook:"outlook.live.com",vercel:"vercel.com/dashboard",stackoverflow:"stackoverflow.com","stack overflow":"stackoverflow.com","youtube music":"music.youtube.com",weather:"weather.com",tiktok:"tiktok.com",pinterest:"pinterest.com",claude:"claude.ai"});
+Object.assign(SITES,{wordle:"nytimes.com/games/wordle/index.html",docs:"docs.google.com","google docs":"docs.google.com",sheets:"sheets.google.com","google sheets":"sheets.google.com",slides:"slides.google.com",photos:"photos.google.com",translate:"translate.google.com",whatsapp:"web.whatsapp.com",instagram:"instagram.com",facebook:"facebook.com",linkedin:"linkedin.com",twitch:"twitch.tv",discord:"discord.com/app",outlook:"outlook.live.com",vercel:"vercel.com/dashboard",stackoverflow:"stackoverflow.com","stack overflow":"stackoverflow.com","youtube music":"music.youtube.com",weather:"weather.com",tiktok:"tiktok.com",pinterest:"pinterest.com",claude:"claude.ai"});
 var U={mile:["l",1609.344],miles:["l",1609.344],mi:["l",1609.344],kilometer:["l",1000],kilometers:["l",1000],km:["l",1000],meter:["l",1],meters:["l",1],m:["l",1],foot:["l",.3048],feet:["l",.3048],ft:["l",.3048],inch:["l",.0254],inches:["l",.0254],centimeter:["l",.01],centimeters:["l",.01],cm:["l",.01],pound:["m",.45359237],pounds:["m",.45359237],lb:["m",.45359237],lbs:["m",.45359237],kilogram:["m",1],kilograms:["m",1],kg:["m",1],ounce:["m",.0283495],ounces:["m",.0283495],oz:["m",.0283495],gram:["m",.001],grams:["m",.001],g:["m",.001],f:["t","f"],fahrenheit:["t","f"],c:["t","c"],celsius:["t","c"]};
 function conv(s){
   var m=s.match(/^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*([a-z]+)\s+(?:to|in|into)\s+([a-z]+)$/);
@@ -506,10 +575,323 @@ function extCmd(s){
   return null;
 }
 
+/* Gmail */
+var G={connected:null,email:"",pending:null,last:null};
+function gm(op,data){
+  return fetch("/api/gmail",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({op:op},data||{}))})
+    .then(function(r){if(r.status===401){G.connected=false;var e=new Error("reauth");e.reauth=true;throw e}if(!r.ok)throw bad(r);return r.json()});
+}
+function gErr(e,spoken){
+  say(e&&e.reauth?"Gmail needs you to sign in again. Say “connect Gmail”.":e&&e.st===403?"Google says I don’t have permission for that yet. Say “connect Gmail” again to approve the new access, and make sure that Google service is turned on in your Google Cloud project.":e&&e.st===503?"Gmail isn’t set up yet. Check the Google settings in Vercel.":e&&e.st===429?"Google says I’m asking too fast. Try again in a minute.":"I couldn’t reach Gmail.",spoken);
+}
+function gStatus(cb){gm("status").then(function(r){G.connected=!!r.connected;G.email=r.email||"";if(cb)cb()}).catch(function(){G.connected=false;if(cb)cb()})}
+function needMail(spoken){if(G.connected===false){say("Gmail isn’t connected yet. Say “connect Gmail” first.",spoken);return true}return false}
+function mailAI(request,payload,spoken){
+  return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"mail",messages:[{role:"user",content:request}],mail:payload})})
+    .then(function(x){if(!x.ok)throw bad(x);return x.json()})
+    .then(function(j){say(j.reply||"I couldn’t summarize that.",spoken)})
+    .catch(function(e){say(aiMsg(e),spoken)});
+}
+function mailCheck(q,empty,request,spoken){
+  if(needMail(spoken))return;
+  set("thinking");
+  gm("inbox",{q:q,max:8}).then(function(r){
+    if(!r.items.length){say(empty,spoken);return}
+    return mailAI(request+" About "+r.total+" match.",{emails:r.items},spoken);
+  },function(e){gErr(e,spoken)});
+}
+function mailRead(q,request,spoken){
+  if(needMail(spoken))return;
+  set("thinking");
+  gm("inbox",{q:q,max:1}).then(function(r){
+    if(!r.items.length){say("I can’t find that email.",spoken);return}
+    return gm("read",{id:r.items[0].id}).then(function(e){G.last=e;return mailAI(request,{email:e},spoken)});
+  },function(e){gErr(e,spoken)}).catch(function(e){gErr(e,spoken)});
+}
+function showDraft(d,spoken){
+  G.pending={id:d.draftId,to:d.to,exp:Date.now()+300000};
+  say("Draft to "+d.to+"\nSubject: "+d.subject+"\n\n"+d.body.slice(0,400)+"\n\nSay “send it” to send, or “cancel”.",spoken);
+}
+function createDraft(p,spoken){
+  set("thinking");
+  gm("draft",p).then(function(d){showDraft(d,spoken)},function(e){gErr(e,spoken)});
+}
+function mailDraft(o,spoken){
+  if(needMail(spoken))return;
+  var x=o.replace(/([\w.+-]+)\s+at\s+([\w-]+)\s+dot\s+([\w.]+)/gi,"$1@$2.$3");
+  var to=(x.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[""])[0];
+  var b=x.match(/(?:saying|that says|says|message)\s+(.+)$/i);
+  var pre=b?x.slice(0,b.index):x,su=pre.match(/(?:about|subject)\s+(.+)$/i);
+  var body=b?b[1]:"",subj=su?su[1]:"";
+  if(!body){say("What should it say? Try: email Sam about dinner saying are we still on.",spoken);return}
+  body=body.charAt(0).toUpperCase()+body.slice(1);
+  function go(addr){createDraft({to:addr,subject:subj||"(no subject)",body:body},spoken)}
+  if(to){go(to);return}
+  var nm=pre.match(/(?:to|for)\s+(.+?)(?=\s+(?:about|subject)\b|$)/i)||pre.match(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\s+(.+?)(?=\s+(?:about|subject)\b|$)/i);
+  if(!nm){say("Who is it for? Say a name or an address.",spoken);return}
+  var name=nm[1].replace(/^(?:an?|the) /i,"").trim();
+  set("thinking");
+  gm("resolve",{name:name}).then(function(r){
+    if(r.candidates&&r.candidates.length)go(r.candidates[0].email);
+    else say("I can’t find an address for "+name+". Say it like: email sam at gmail dot com saying hello.",spoken);
+  },function(e){gErr(e,spoken)});
+}
+function replyTo(e,text,spoken){
+  G.last=e;
+  var m=(e.replyTo||e.from).match(/[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/);
+  if(!m){say("I can’t tell who to reply to.",spoken);return}
+  createDraft({to:m[0],subject:/^re:/i.test(e.subject)?e.subject:"Re: "+e.subject,body:text.charAt(0).toUpperCase()+text.slice(1),threadId:e.threadId,inReplyTo:e.messageId,references:e.references},spoken);
+}
+function mailReply(q,text,spoken){
+  if(needMail(spoken))return;
+  set("thinking");
+  gm("inbox",{q:q,max:1}).then(function(r){
+    if(!r.items.length){say("I can’t find that email.",spoken);return}
+    return gm("read",{id:r.items[0].id}).then(function(e){replyTo(e,text,spoken)});
+  },function(e){gErr(e,spoken)}).catch(function(e){gErr(e,spoken)});
+}
+function mailSend(spoken){
+  var p=G.pending;
+  if(!p||Date.now()>p.exp){G.pending=null;say("There’s no draft waiting. Ask me to write one first.",spoken);return}
+  G.pending=null;set("thinking");
+  gm("send",{draftId:p.id}).then(function(){say("Sent to "+p.to+".",spoken)},function(e){gErr(e,spoken)});
+}
+function mailCancel(spoken){
+  var p=G.pending;if(!p){say("Nothing to cancel.",spoken);return}
+  G.pending=null;
+  gm("discard",{draftId:p.id}).then(function(){say("Draft discarded.",spoken)},function(){say("Okay, I won’t send it.",spoken)});
+}
+
+/* Google: calendar, docs, drive, tasks */
+function rangeFor(w){
+  var a=new Date(),b;a.setHours(0,0,0,0);
+  if(w==="tomorrow"){a.setDate(a.getDate()+1);b=new Date(a);b.setDate(b.getDate()+1)}
+  else if(w==="this week"){b=new Date(a);b.setDate(b.getDate()+7);a=new Date()}
+  else if(w==="next week"){a.setDate(a.getDate()+7);b=new Date(a);b.setDate(b.getDate()+7)}
+  else{b=new Date(a);b.setDate(b.getDate()+1);a=new Date()}
+  return{from:a.toISOString(),to:b.toISOString()};
+}
+function calShow(w,spoken){
+  if(needMail(spoken))return;
+  set("thinking");
+  gm("cal_list",rangeFor(w)).then(function(x){
+    x.items=x.items||[];
+    if(!x.items.length){say("Nothing on your calendar "+w+".",spoken);return}
+    return mailAI("Read my schedule for "+w+" in a friendly way, in order.",{data:{timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,events:x.items}},spoken);
+  },function(e){gErr(e,spoken)});
+}
+function eventFlow(o,spoken){
+  if(needMail(spoken))return;
+  set("thinking");
+  var tz=Intl.DateTimeFormat().resolvedOptions().timeZone,n=new Date(),pd=function(x){return String(x).padStart(2,"0")};
+  var now=n.getFullYear()+"-"+pd(n.getMonth()+1)+"-"+pd(n.getDate())+"T"+pd(n.getHours())+":"+pd(n.getMinutes())+":00";
+  fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"event",messages:[{role:"user",content:o}],now:now,tz:tz})})
+    .then(function(x){if(!x.ok)throw bad(x);return x.json()})
+    .then(function(j){
+      var e=parseAct(j.reply);
+      if(e.error||!e.summary||!e.start){say(e.error?"I need more info: "+e.error+".":"I couldn’t work out the time. Try: schedule lunch with Sam tomorrow at noon.",spoken);return}
+      G.pendingEvent={summary:e.summary,start:e.start,end:e.end||e.start,tz:tz,exp:Date.now()+180000};
+      var d=new Date(e.start);
+      say("Add “"+e.summary+"” on "+d.toLocaleString([],{weekday:"long",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+"?\nSay “yes” to add it, or “cancel”.",spoken);
+    }).catch(function(e){say(aiMsg(e),spoken)});
+}
+function eventConfirm(spoken){
+  var p=G.pendingEvent;G.pendingEvent=null;
+  if(!p||Date.now()>p.exp){say("There’s no event waiting.",spoken);return}
+  set("thinking");
+  gm("cal_create",p).then(function(){say("Added to your calendar.",spoken);refreshDash()},function(e){gErr(e,spoken)});
+}
+function docFlow(request,spoken){
+  if(needMail(spoken))return;
+  set("thinking");out.style.opacity=.55;out.textContent="Writing your document…";
+  fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"write",messages:[{role:"user",content:request}]})})
+    .then(function(x){if(!x.ok)throw bad(x);return x.json()})
+    .then(function(j){
+      var t=String(j.reply||"").trim();
+      if(!t){say("I couldn’t write that. Try again.",spoken);return}
+      var lines=t.split(/\n/),title=lines[0].replace(/^#+\s*/,"").slice(0,100)||"Friday document",body=lines.slice(1).join("\n").replace(/^\s+/,"")||t;
+      out.textContent="Creating the document…";
+      return gm("doc_create",{title:title,text:title+"\n\n"+body}).then(function(d){act(d.url,"Done. “"+title+"” is open in a new tab",spoken)},function(e){gErr(e,spoken)});
+    }).catch(function(e){say(aiMsg(e),spoken)});
+}
+function driveFind(q,spoken){
+  if(needMail(spoken))return;
+  set("thinking");
+  gm("drive_search",{q:q}).then(function(r){
+    r.files=r.files||[];
+    if(!r.files.length){say("I didn’t find any files named like that.",spoken);return}
+    G.files=r.files;
+    say("I found:\n"+r.files.slice(0,5).map(function(f,i){return (i+1)+". "+f.name}).join("\n")+"\nSay “open the first one” or “open the second one”.",spoken);
+  },function(e){gErr(e,spoken)});
+}
+function taskAdd(t,spoken){if(needMail(spoken))return;gm("task_add",{title:t}).then(function(){say("Added to your tasks: "+t+".",spoken)},function(e){gErr(e,spoken)})}
+function taskShow(spoken){if(needMail(spoken))return;gm("task_list").then(function(r){r.items=r.items||[];say(r.items.length?"Your tasks:\n"+r.items.map(function(t){return "• "+t.title}).join("\n"):"No open tasks.",spoken)},function(e){gErr(e,spoken)})}
+
+/* agent mode: finishes a task step by step in its own window */
+var A={on:false};
+function hostOf(u){try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return ""}}
+function agentAllowed(u,snap){
+  var h=hostOf(u);if(!h||!/^https:/.test(u))return false;
+  if(snap&&snap.url&&hostOf(snap.url)===h)return true;
+  if(((snap&&snap.items)||[]).some(function(i){return i.href&&hostOf(i.href)===h}))return true;
+  if(A.task.toLowerCase().indexOf(h.split(".")[0])>=0)return true;
+  return Object.keys(SITES).some(function(k){return hostOf("https://"+SITES[k])===h});
+}
+function agentStop(msg,spoken){A.on=false;if(msg)say(msg,spoken)}
+function agentStart(task,spoken){
+  A={on:true,task:task,tab:null,steps:0,log:[],spoken:spoken,retry:0};
+  say("On it. I’ll work in a separate window. Say “stop” any time.",spoken);
+  setTimeout(agentStep,1200);
+}
+function agentStep(){
+  if(!A.on)return;
+  if(A.steps>=25){agentStop("I stopped after 25 steps. Tell me to keep going if you want more.",A.spoken);return}
+  A.steps++;
+  var snapP=A.tab?ext({a:"snapshot",q:A.task,tab:A.tab}):Promise.resolve({ok:true,snap:{url:"",title:"(no page open yet)",visible:"",text:"",labels:[],items:[]}});
+  snapP.then(function(r){
+    if(!A.on)return;
+    if(!r.ok){if(A.retry++<2){A.steps--;setTimeout(agentStep,1500);return}agentStop("I lost the page I was working on.",A.spoken);return}
+    A.retry=0;
+    var snap=r.snap;
+    return fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"agent",messages:[{role:"user",content:A.task}],steps:A.log,page:snap})})
+      .then(function(x){if(!x.ok)throw bad(x);return x.json()})
+      .then(function(j){if(A.on)agentAct(parseAct(j.reply),snap)});
+  }).catch(function(e){agentStop(aiMsg(e),A.spoken)});
+}
+function agentNext(line){A.log.push(line);setTimeout(agentStep,1400)}
+function agentAct(a,snap){
+  var ids={};snap.items.forEach(function(i){ids[i.id]=i});
+  out.style.opacity=.85;out.textContent="Step "+A.steps+": "+(a.say||a.action);
+  if(a.action==="done"){agentStop(a.say||"All done.",A.spoken);return}
+  if(a.action==="ask"){agentStop(a.say||"I need your help with this.",A.spoken);return}
+  if(a.action==="wait"){agentNext("waited");return}
+  if(a.action==="open"){
+    if(!agentAllowed(String(a.url||""),snap)){agentStop("I won’t open that address on my own. Tell me where to go.",A.spoken);return}
+    var p=A.tab?ext({a:"open",url:a.url,newTab:false,tab:A.tab}):ext({a:"agentopen",url:a.url});
+    p.then(function(r){if(!r.ok){agentStop("I couldn’t open that page.",A.spoken);return}if(r.tab)A.tab=r.tab;agentNext("opened "+hostOf(a.url))});
+    return;
+  }
+  if(!A.tab){agentStop("I don’t have a page open yet.",A.spoken);return}
+  var cmd=null,line="";
+  if(a.action==="click"&&ids[a.id]){cmd={a:"click",id:a.id,tab:A.tab};line="clicked “"+ids[a.id].label+"”"}
+  else if(a.action==="type"&&ids[a.id]&&typeof a.text==="string"){cmd={a:"type",id:a.id,text:a.text,tab:A.tab};line="typed “"+a.text.slice(0,40)+"”"}
+  else if(a.action==="key"&&a.keys){cmd={a:"key",keys:a.keys,tab:A.tab};line="pressed "+String(a.keys).slice(0,40)}
+  else if(a.action==="scroll"&&/^(up|down)$/.test(a.dir)){cmd={a:"scroll",dir:a.dir,tab:A.tab};line="scrolled "+a.dir}
+  if(!cmd){agentNext("that last step didn’t work, try something else");return}
+  ext(cmd).then(function(r){
+    if(r.blocked){agentStop("I stopped because that looks risky or hard to undo. You take it from here.",A.spoken);return}
+    agentNext(r.ok?line:line+" (failed)");
+  });
+}
+
+/* phone alerts (free, through ntfy) and watchers */
+var phoneEnabled=false,phoneOn=false;
+try{phoneOn=localStorage.getItem("fr_phone")==="1"}catch(e){}
+function phone(msg,urgent){
+  if(!phoneEnabled)return Promise.resolve(false);
+  return fetch("/api/notify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:"Friday",message:msg,urgent:!!urgent})}).then(function(r){return r.ok}).catch(function(){return false});
+}
+var W=[];
+function watchStop(){W.forEach(function(w){clearInterval(w.t)});W=[]}
+function alertMe(msg){say(msg,true);notify(msg);if(phoneOn)phone(msg,true)}
+function watchMail(name,spoken){
+  if(needMail(spoken))return;
+  var seen={},q='from:"'+name+'" is:unread newer_than:1d',first=true;
+  gm("inbox",{q:q,max:3}).then(function(r){r.items.forEach(function(m){seen[m.id]=1});first=false}).catch(function(){first=false});
+  var t=setInterval(function(){
+    gm("inbox",{q:q,max:3}).then(function(r){r.items.forEach(function(m){if(!seen[m.id]){seen[m.id]=1;if(!first)alertMe("New email from "+name+": "+m.subject)}})}).catch(function(){});
+  },120000);
+  W.push({t:t});
+  say("Okay, I’ll tell you when "+name+" emails, as long as Friday stays open.",spoken);
+}
+function watchPage(text,spoken){
+  if(!EXT.ready){say("Watching a page needs the Friday extension.",spoken);return}
+  ext({a:"snapshot",q:text}).then(function(r){
+    if(!r.ok){say("I can’t watch that page. Open a normal website first.",spoken);return}
+    var tab=r.tab,low=text.toLowerCase(),n=0;
+    var t=setInterval(function(){
+      if(++n>720){clearInterval(t);return}
+      ext({a:"snapshot",q:text,tab:tab}).then(function(x){
+        if(!x.ok)return;
+        var s2=x.snap,hay=((s2.visible||"")+" "+(s2.text||"")+" "+(s2.passages||[]).join(" ")+" "+(s2.items||[]).map(function(i){return i.label}).join(" ")).toLowerCase();
+        if(hay.indexOf(low)>=0){clearInterval(t);W=W.filter(function(w){return w.t!==t});alertMe("That page now says “"+text+"”.")}
+      });
+    },15000);
+    W.push({t:t});
+    say("Okay, I’ll tell you when that page says “"+text+"”.",spoken);
+  });
+}
+
+/* Command Deck dashboard */
+var greetOnly=true,D={mail:null,cal:null};
+function el(id){return document.getElementById(id)}
+function fill(id,lines,empty){
+  var box=el(id);box.textContent="";
+  if(!lines.length){var p=document.createElement("p");p.className="pt dim";p.textContent=empty;box.appendChild(p);return}
+  lines.forEach(function(l){var p=document.createElement("p");p.className="pt"+(l.dim?" dim":"");p.textContent=l.t;box.appendChild(p)});
+}
+function nameOf(from){var m=String(from||"").match(/^\s*"?([^"<]+?)"?\s*</);return (m?m[1]:String(from||"").replace(/<.*$/,"")).trim()||"Unknown"}
+function fmtTime(iso){if(!iso||iso.length<=10)return "All day";return new Date(iso).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
+function sumLine(){
+  if(!greetOnly)return;
+  var bits=[];
+  if(D.mail&&D.mail.total>0)bits.push("You have "+D.mail.total+" unread email"+(D.mail.total>1?"s":""));
+  if(D.cal&&D.cal.length)bits.push((bits.length?"and ":"You have ")+"“"+D.cal[0].summary+"” at "+fmtTime(D.cal[0].start));
+  out.textContent=greeting()+(bits.length?" "+bits.join(" ")+".":"");
+}
+function drawRunning(){
+  var l=[],now=Date.now();
+  timers.filter(function(t){return t.due>now}).sort(function(a,b){return a.due-b.due}).slice(0,3).forEach(function(t){
+    var sec=Math.round((t.due-now)/1000);
+    l.push({t:(/^Reminder: /.test(t.msg)?t.msg.replace(/^Reminder: /,"").replace(/\.$/,""):"Timer")+", "+(sec<90?sec+" sec":Math.ceil(sec/60)+" min")+" left"});
+  });
+  if(A.on)l.push({t:"Doing: "+String(A.task).slice(0,40)+" (step "+A.steps+")"});
+  if(W.length)l.push({t:"Watching "+W.length+" thing"+(W.length>1?"s":"")});
+  if(buddy)l.push({t:"Buddy mode on"});
+  fill("p-run",l,"Nothing running.");
+}
+function chip(id,txt,on){var b=el(id);b.textContent=txt;b.classList.toggle("on",!!on)}
+function drawChips(){
+  chip("c-ext",EXT.ready?"Extension connected":"Extension off",EXT.ready);
+  chip("c-voice","Voice: "+(useKokoro()?"realistic":(kPref&&!kBroken&&kw?"loading"+(kProg?" "+kProg+"%":""):"browser")),useKokoro());
+  chip("c-vis","Vision "+(vision?"on":"off"),vision);
+  chip("c-phone","Phone alerts "+(phoneOn?"on":(phoneEnabled?"off":"not set up")),phoneOn);
+}
+function refreshDash(){
+  drawRunning();drawChips();
+  if(!G.connected){fill("p-cal",[],"Connect Google to see your day. Say “connect Gmail”.");fill("p-mail",[],"Connect Google to see your mail.");return}
+  gm("cal_list",rangeFor("today")).then(function(x){D.cal=x.items||[];fill("p-cal",D.cal.slice(0,4).map(function(e){return{t:fmtTime(e.start)+"  "+e.summary}}),"Nothing else today.");sumLine()}).catch(function(){});
+  gm("inbox",{q:"in:inbox is:unread",max:4}).then(function(r){D.mail=r;fill("p-mail",(r.items||[]).map(function(m){return{t:nameOf(m.from)+": "+(m.subject||"(no subject)")}}),"No unread email.");sumLine()}).catch(function(){});
+}
+function initDash(){
+  el("left").addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("button");if(!b)return;
+    var f=b.getAttribute("data-fill");
+    if(f){var parts=f.split("|"),txt=parts[0];inp.value=txt;inp.focus();if(parts[1]){var i=txt.indexOf(parts[1]);inp.setSelectionRange(i,i+parts[1].length)}return}
+    var c=b.getAttribute("data-cmd");if(c)handle(c,false);
+  });
+  el("chips").addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("button");if(!b)return;
+    if(b.id==="c-voice")handle(useKokoro()?"change voice":"use the realistic voice",false);
+    else if(b.id==="c-vis")handle(vision?"turn off vision":"turn on vision",false);
+    else if(b.id==="c-phone")handle(phoneOn?"turn off phone alerts":"turn on phone alerts",false);
+    setTimeout(drawChips,400);
+  });
+  drawRunning();drawChips();
+  setInterval(function(){drawRunning();drawChips()},10000);
+  setInterval(function(){if(G.connected)refreshDash()},180000);
+}
+
 var CTLX=/\b(?:(?:do|can|could) (?:you|u|ya) (?:see|find|spot)|find|spot)\b.*\b(?:open|click|press|select|go to)\b/;
 function handle(q,spoken){
   var o=q.trim().replace(/^(hey |ok |okay )?friday[,.!]?\s*/i,""),s=o.toLowerCase().replace(/[?.!]+$/,""),r,m,d=new Date();
   if(!s){say(greeting(),spoken);return}
+  if(A.on&&/^(?:stop|cancel|abort|enough|never ?mind)(?: (?:that|it|the task|everything|working))?$/.test(s)){agentStop("Stopped.",spoken);return}
+  if(/^(?:agent mode|take over|do this for me|handle this)\b|^(?:do|play|solve|work on|finish|complete)\b.*\b(?:on the side|in the background|while i)\b|^(?:do|play|solve) (?:the )?wordle\b/.test(s)){
+    if(!EXT.ready){say("Doing tasks for you needs the Friday extension. Install it, then reload this page.",spoken);return}
+    agentStart(o.replace(/^(?:agent mode|take over|do this for me|handle this)[:,]?\s*/i,"")||o,spoken);return;
+  }
+  if(/^(?:mini window|floating window|pop out)$/.test(s)){openPip();return}
   var dx=extCmd(s);
   if(dx){
     if(!EXT.ready){say("To control your browser, install the Friday extension, then reload this page.",spoken);return}
@@ -526,7 +908,32 @@ function handle(q,spoken){
   if(/\b(?:book|find|search|look for)\b.*\bhotels?\b/.test(s)){act("https://www.google.com/travel/hotels","Opening Google Hotels",spoken);return}
   if(TABQ.test(s)){if(!EXT.ready){say("To see your tabs, install the Friday extension, then reload this page.",spoken);return}tabsFlow(o,spoken);return}
   if(/\b(timers?|reminders?|remind me|alarm)\b/.test(s)){timer(o,spoken);return}
-  if(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\b/.test(s)){mail(o,spoken);return}
+  var gq;
+  if(/^(?:connect|link|set up|sign in to) (?:my )?(?:gmail|e-?mail|google)$/.test(s)){act(location.origin+"/api/gmail?op=login","Opening Google sign-in",spoken);return}
+  if(/^(?:disconnect|unlink|sign out of) (?:my )?(?:gmail|e-?mail)$/.test(s)){gm("logout").then(function(){G.connected=false;G.pending=null;say("Gmail disconnected.",spoken)},function(){say("I couldn’t disconnect Gmail.",spoken)});return}
+  if(G.pendingEvent&&/^(?:yes|yeah|yep|sure|add it|confirm|do it)$/.test(s)){eventConfirm(spoken);return}
+  if(G.pendingEvent&&/^(?:cancel|no|never ?mind|discard)$/.test(s)){G.pendingEvent=null;say("Okay, I won’t add it.",spoken);return}
+  if((gq=s.match(/^(?:what(?:’|')?s|what is|show|check|read) (?:on )?(?:my )?(?:calendar|schedule|agenda)(?: (today|tomorrow|this week|next week))?$/))||(gq=s.match(/^what do i have (today|tomorrow|this week|next week)$/))){calShow(gq[1]||"today",spoken);return}
+  if(/^(?:schedule|add|put|create|set up|book) (?:an? |the )?(?:event|meeting|appointment|call|lunch|dinner|class)\b.+|^schedule .+|^add .+ to my calendar$/.test(s)){eventFlow(o,spoken);return}
+  if((gq=s.match(/^(?:write|draft|type(?: out)?|create|make)(?: me)? (.+?) (?:in|into|on) (?:a |an )?(?:new )?google docs?(?: document)?$/))||(gq=s.match(/^(?:open|create|make|start) (?:a |an )?(?:new )?google docs?(?: document)? (?:and|then) (?:write|type)(?: out)? (.+)$/))||(gq=s.match(/^(?:write|draft)(?: me)? (?:a |an )?(?:new )?google docs?(?: document)? (?:about|on) (.+)$/))){docFlow("Write "+gq[1],spoken);return}
+  if((gq=s.match(/^(?:search|find|look) (?:my )?(?:google )?drive for (.+)$/))||(gq=s.match(/^find (?:my )?(?:file|document|doc|spreadsheet|sheet|presentation|slides?) (?:called |named |about )?(.+)$/))){driveFind(gq[1],spoken);return}
+  if(G.files&&(gq=s.match(/^open (?:the )?(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th) (?:one|file|document|doc)$/))){var fi={first:0,"1st":0,second:1,"2nd":1,third:2,"3rd":2,fourth:3,"4th":3,fifth:4,"5th":4}[gq[1]],ff=G.files[fi];if(ff){act(ff.webViewLink,"Opening "+ff.name,spoken);return}}
+  if((gq=s.match(/^(?:add|put) (.+?) (?:to|on) my (?:to-?do|task)s?(?: list)?$/))||(gq=s.match(/^(?:add|create) (?:a )?task[: ]+(.+)$/))){taskAdd(gq[1],spoken);return}
+  if(/^(?:what(?:’|')?s|show|read|check) (?:on )?my (?:to-?do|tasks?)(?: list)?$/.test(s)){taskShow(spoken);return}
+  if(/^(?:turn on|enable) phone alerts$/.test(s)){if(!phoneEnabled){say("Phone alerts aren’t set up yet. Add the ntfy topic in Vercel first.",spoken);return}phoneOn=true;try{localStorage.setItem("fr_phone","1")}catch(e){}say("Phone alerts on. Timers and watchers will buzz your phone.",spoken);return}
+  if(/^(?:turn off|disable) phone alerts$/.test(s)){phoneOn=false;try{localStorage.removeItem("fr_phone")}catch(e){}say("Phone alerts off.",spoken);return}
+  if((gq=s.match(/^(?:ping|text|notify|alert|call) my phone(?:,? (?:saying|with|that says|to say)? ?(.*))?$/))){phone(gq[1]||"Friday here. You’re being paged.",true).then(function(ok){say(ok?"Sent to your phone.":"I couldn’t reach your phone. Phone alerts may not be set up yet.",spoken)});return}
+  if((gq=s.match(/^(?:call me|alert me|tell me|ping me|notify me|let me know) when (?:i get an? )?(?:e-?mail|message) from (.+)$/))){watchMail(gq[1],spoken);return}
+  if((gq=s.match(/^(?:call me|alert me|tell me|ping me|notify me|let me know) when (?:this page|the page|it) (?:says|shows|has|mentions) (.+)$/))){watchPage(gq[1].replace(/^[“"']|[”"']$/g,""),spoken);return}
+  if(/^(?:stop watching|stop alerts|cancel (?:my )?(?:alerts|watchers?))$/.test(s)){watchStop();say("Okay, I stopped watching.",spoken);return}
+  if(/^(?:(?:yes[, ]+)?send (?:it|that|the (?:e-?mail|draft|message))(?: now)?|go ahead and send(?: it)?)$/.test(s)){mailSend(spoken);return}
+  if(G.pending&&/^(?:(?:cancel|discard|delete|scrap) (?:it|that|the (?:e-?mail|draft|message))|never ?mind)$/.test(s)){mailCancel(spoken);return}
+  if(/^(?:(?:check|read|show) (?:my )?(?:new |unread )?(?:e-?mails?|inbox|mail)|(?:do i have|have i got|any) (?:any )?(?:new |unread )?(?:e-?mails?|mail|messages)|what(?:’|')?s in my inbox)$/.test(s)){mailCheck("in:inbox is:unread","No unread email.","Summarize my unread email.",spoken);return}
+  if((gq=s.match(/^(?:find|search|look for|show me) (?:my )?(?:e-?mails?|messages) (from|about|with|containing) (.+)$/))){mailCheck(gq[1]==="from"?'from:"'+gq[2]+'"':gq[2],"I didn’t find any.","Summarize what you found.",spoken);return}
+  if((gq=s.match(/^(?:read|open|summari[sz]e) (?:the |my )?(?:latest |last |newest )?(?:e-?mail|message) (?:from|by) (.+)$/))){mailRead('from:"'+gq[1]+'"',"Summarize this email and tell me if it needs a reply.",spoken);return}
+  if((gq=s.match(/^reply to (?:the |my )?(?:latest |last |newest )?(?:e-?mail|message) from (.+?) (?:saying|with|that says|and say) (.+)$/))){mailReply('from:"'+gq[1]+'"',gq[2],spoken);return}
+  if(G.last&&(gq=s.match(/^reply(?: to (?:it|that|this))?,? ?(?:saying|with|and say|that says) (.+)$/))){replyTo(G.last,gq[1],spoken);return}
+  if(/^(?:(?:send|write|compose|draft)\s+)?(?:an?\s+)?e-?mail\b/.test(s)){if(G.connected)mailDraft(o,spoken);else mail(o,spoken);return}
   if((m=s.match(/^(open|go to|navigate to|take me to|pull up|launch|visit)\s+(?:the\s+)?(.+?)(?:\s+(?:website|site|page|app))?$/))){
     var n=m[2].replace(/^my /,""),same=/^(go to|navigate to|take me to)$/.test(m[1]),u=SITES[n]?"https://"+SITES[n]:/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(n)?"https://"+n:"https://www.google.com/search?q="+enc(n);
     act(u,(same?"Going to ":"Opening ")+n,spoken,same);return;
@@ -557,11 +964,14 @@ function handle(q,spoken){
   else if(/^(?:unmute yourself|talk to me|voice on|you can talk|speak again)$/.test(s)){quiet=false;r="I’m back."}
   else if(/^(?:stop listening|go to sleep|good ?night|that(?:’|')?s all|goodbye|bye)$/.test(s)){if(armed){listen(false);return}r="Okay."}
   else if(/^(?:forget (?:that|everything|it)|start over|clear (?:the )?(?:chat|memory|history)|new conversation)$/.test(s)){hist=[];chist=[];r="Okay, fresh start."}
-  else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: open YouTube, timer for 5 minutes, next tab, or buddy mode to have me follow you across tabs.";
-  else if(/^(?:use|switch to) (?:the |my )?(?:old|browser|default|normal|original) voice$/.test(s)){fishPref=false;try{localStorage.setItem("fr_fish","0")}catch(e){}say("Back to my browser voice.",true);return}
-  else if(/^(?:use|switch to) (?:the |my )?(?:fish|new|natural|realistic) voice$/.test(s)){fishPref=true;try{localStorage.removeItem("fr_fish")}catch(e){}if(!fishEnabled){r="The Fish voice isn’t set up yet."}else{say("Here’s my Fish voice. How does it sound?",true);return}}
-  else if(/^(?:change|switch|next|try another) (?:your )?voice$/.test(s)){if(useFish()){r="I’m using my Fish voice. To change it, pick a different voice ID in Vercel."}else if(!nextVoice()){r="I can’t find another voice on this device."}else{say("How does this one sound?",true);return}}
+  else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: check my email, what’s on my calendar, write an essay about bees in a Google doc, do the Wordle on the side, open YouTube, timer for 5 minutes, next tab, or buddy mode to have me follow you across tabs.";
+  else if(/^(?:use|switch to) (?:the |my )?(?:realistic|best|natural|new|kokoro) voice$/.test(s)){kPref=true;kBroken=false;try{localStorage.removeItem("fr_k")}catch(e){}kStart();if(useKokoro()){say("Okay, this is my realistic voice. How does it sound?",true);return}r="Loading my realistic voice. It’s a one-time download, and I’ll use the browser voice until it’s ready."}
+  else if(/^(?:use|switch to) (?:the |my )?(?:old|browser|default|normal|original) voice$/.test(s)){fishPref=false;kPref=false;try{localStorage.setItem("fr_fish","0");localStorage.setItem("fr_k","0")}catch(e){}stopAudio();say("Back to my browser voice.",true);return}
+  else if(/^(?:use|switch to) (?:the |my )?fish voice$/.test(s)){fishPref=true;try{localStorage.removeItem("fr_fish")}catch(e){}if(!fishEnabled){r="The Fish voice isn’t set up yet."}else{say("Here’s my Fish voice. How does it sound?",true);return}}
+  else if(/^(?:change|switch|next|try another) (?:your )?voice$/.test(s)){if(useKokoro()){kNext();say("How does this one sound?",true);return}else if(useFish()){r="I’m using my Fish voice. To change it, pick a different voice ID in Vercel."}else if(!nextVoice()){r="I can’t find another voice on this device."}else{say("How does this one sound?",true);return}}
   else if(/^(?:reset|default) (?:your )?voice$/.test(s)){try{localStorage.removeItem("fr_voice")}catch(e){}say("Back to my usual voice.",true);return}
+  else if(/^(?:(?:turn off|disable|stop) (?:your )?(?:vision|screenshots|the camera)|no (?:more )?screenshots|stop (?:taking screenshots|using the camera))$/.test(s)){vision=false;try{localStorage.setItem("fr_vision","0")}catch(e){}r="Vision off. I’ll only read page text, never screenshots or the camera."}
+  else if(/^(?:turn on|enable|allow) (?:your )?(?:vision|screenshots|the camera)$/.test(s)){vision=true;try{localStorage.removeItem("fr_vision")}catch(e){}r="Vision on. I’ll use screenshots or the camera only when you ask."}
   else if(/^(?:buddy mode|follow me|be my buddy|buddy up|mini mode)$/.test(s)){buddyOn(spoken);return}
   else if(/^(?:stop following me|buddy mode off|exit buddy mode|stop buddy mode|normal mode|close (?:the )?mini window)$/.test(s)){buddyOff(spoken);return}
   else if((m=calc(s))!==null)r=m;
@@ -632,10 +1042,13 @@ function buildRec(){
 if(SR){mic.hidden=false;buildRec();mic.addEventListener("click",function(){listen(!armed)})}
 hud.addEventListener("click",silence);
 
+gStatus(function(){refreshDash();var q=location.search;if(/gmail=connected/.test(q))say(G.connected?"Gmail connected"+(G.email?" as "+G.email:"")+". You can close the other tab.":"Gmail didn’t connect. Try again.",false);else if(/gmail=blocked/.test(q))say("That Google account isn’t allowed to connect.",false);else if(/gmail=denied/.test(q))say("Gmail sign-in didn’t finish. Say “connect Gmail” to try again.",false);if(/gmail=/.test(q))try{history.replaceState(null,"",location.pathname)}catch(e){}});
+fetch("/api/notify").then(function(r){return r.json()}).then(function(j){phoneEnabled=!!(j&&j.enabled)}).catch(function(){});
+setTimeout(function(){kStart()},3000);
 fetch("/api/speak").then(function(r){return r.json()}).then(function(j){fishEnabled=!!(j&&j.enabled)}).catch(function(){});
 postMessage({src:"friday-app",type:"ping"},location.origin);
 out.textContent=greeting();
-setInterval(sendState,5000);setTimeout(stat,2000);startLoop();
+initDash();setInterval(sendState,5000);setTimeout(stat,2000);startLoop();
 })();
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
