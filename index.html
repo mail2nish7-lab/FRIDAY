@@ -191,7 +191,7 @@ function closePip(){if(pip){try{pip.close()}catch(e){}}}
 var hist=[],timers=[];
 try{timers=JSON.parse(localStorage.getItem("fr_t")||"[]")}catch(e){}
 function save(){try{localStorage.setItem("fr_t",JSON.stringify(timers))}catch(e){}}
-var armed=false,awakeUntil=0,rec=null,recOn=false,pausedForSpeech=false,spkId=0,ac,vc;
+var armed=false,awakeUntil=0,rec=null,recOn=false,pausedForSpeech=false,spkId=0,ac,vc,cur=null,lastSpoken={text:"",end:0};
 function awake(){return Date.now()<awakeUntil}
 function ctxA(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}return ac}
 function enVoices(){var l=[];try{l=speechSynthesis.getVoices()}catch(e){}return l.filter(function(v){return /^en/i.test(v.lang)})}
@@ -216,6 +216,7 @@ function whenVoices(cb){
 }
 function done(spoken){
   pausedForSpeech=false;
+  if(cur){lastSpoken={text:cur.text,end:Date.now()};cur=null}
   if(spoken&&armed)awakeUntil=Date.now()+8000;
   setTimeout(startRec,300);
   set(armed?(awake()?"listening":"armed"):"idle");
@@ -231,6 +232,7 @@ function say(txt,speak,link){
     if(link){out.appendChild(document.createElement("br"));var a=document.createElement("a");a.textContent=link.label;if(link.fn){a.href="#";a.onclick=function(ev){ev.preventDefault();link.fn()}}else{a.href=link.url;a.target="_blank";a.rel="noopener"}out.appendChild(a)}
     out.style.opacity=1;out.scrollTop=0;
   },180);
+  if(speak)cur={text:String(txt)};
   if(speak&&kPref&&!kw)kStart();
   if(speak&&useKokoro())speakKokoro(txt);
   else if(speak&&useFish())speakFish(txt);
@@ -255,8 +257,8 @@ function browserSpeak(txt,id){
     whenVoices(function(){if(id!==spkId)return;var v=voice();if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)});
   }catch(e){done(true)}
 }
-var kPref=true,kw=null,kReady=false,kBroken=false,kPending={},kProg=0;
-try{kPref=localStorage.getItem("fr_k")!=="0"}catch(e){}
+var kPref=false,kw=null,kReady=false,kBroken=false,kPending={},kProg=0;
+try{kPref=localStorage.getItem("fr_k")==="1"}catch(e){}
 var KV=["af_heart","af_bella","af_nicole","af_sky","af_sarah","bf_emma","bf_isabella","af_nova","af_jessica","af_kore","af_aoede","bf_alice","bf_lily"];
 function kVoice(){var v="";try{v=localStorage.getItem("fr_kv")||""}catch(e){}return KV.indexOf(v)>=0?v:KV[0]}
 function kNext(){var i=KV.indexOf(kVoice());try{localStorage.setItem("fr_kv",KV[(i+1)%KV.length])}catch(e){}}
@@ -965,7 +967,7 @@ function handle(q,spoken){
   else if(/^(?:stop listening|go to sleep|good ?night|that(?:’|')?s all|goodbye|bye)$/.test(s)){if(armed){listen(false);return}r="Okay."}
   else if(/^(?:forget (?:that|everything|it)|start over|clear (?:the )?(?:chat|memory|history)|new conversation)$/.test(s)){hist=[];chist=[];r="Okay, fresh start."}
   else if(/^(?:help|what can you do|what do you do|commands)$/.test(s))r="I can open sites and search, set timers, draft emails, do math and conversions, control and read your tabs, look at your screen, and answer questions. Try: check my email, what’s on my calendar, write an essay about bees in a Google doc, do the Wordle on the side, open YouTube, timer for 5 minutes, next tab, or buddy mode to have me follow you across tabs.";
-  else if(/^(?:use|switch to) (?:the |my )?(?:realistic|best|natural|new|kokoro) voice$/.test(s)){kPref=true;kBroken=false;try{localStorage.removeItem("fr_k")}catch(e){}kStart();if(useKokoro()){say("Okay, this is my realistic voice. How does it sound?",true);return}r="Loading my realistic voice. It’s a one-time download, and I’ll use the browser voice until it’s ready."}
+  else if(/^(?:use|switch to) (?:the |my )?(?:realistic|best|natural|new|kokoro) voice$/.test(s)){kPref=true;kBroken=false;try{localStorage.setItem("fr_k","1")}catch(e){}kStart();if(useKokoro()){say("Okay, this is my realistic voice. How does it sound?",true);return}r="Loading my realistic voice. It’s a one-time download, and I’ll use the browser voice until it’s ready."}
   else if(/^(?:use|switch to) (?:the |my )?(?:old|browser|default|normal|original) voice$/.test(s)){fishPref=false;kPref=false;try{localStorage.setItem("fr_fish","0");localStorage.setItem("fr_k","0")}catch(e){}stopAudio();say("Back to my browser voice.",true);return}
   else if(/^(?:use|switch to) (?:the |my )?fish voice$/.test(s)){fishPref=true;try{localStorage.removeItem("fr_fish")}catch(e){}if(!fishEnabled){r="The Fish voice isn’t set up yet."}else{say("Here’s my Fish voice. How does it sound?",true);return}}
   else if(/^(?:change|switch|next|try another) (?:your )?voice$/.test(s)){if(useKokoro()){kNext();say("How does this one sound?",true);return}else if(useFish()){r="I’m using my Fish voice. To change it, pick a different voice ID in Vercel."}else if(!nextVoice()){r="I can’t find another voice on this device."}else{say("How does this one sound?",true);return}}
@@ -984,7 +986,7 @@ inp.addEventListener("keydown",function(e){
 });
 
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function pauseRec(){pausedForSpeech=true;try{rec&&rec.abort()}catch(e){}}
+function pauseRec(){}
 function startRec(){if(!SR||!rec||!armed||recOn||pausedForSpeech)return;try{rec.start();recOn=true}catch(e){}}
 function chime(){
   var a=ctxA();if(!a)return;
@@ -993,7 +995,16 @@ function chime(){
     g.gain.setValueAtTime(.001,t0);g.gain.exponentialRampToValueAtTime(.12,t0+.02);g.gain.exponentialRampToValueAtTime(.001,t0+.18);
     o.start(t0);o.stop(t0+.2)})}catch(e){}
 }
+function wordsOf(t){return String(t).toLowerCase().replace(/[^a-z0-9’' ]+/g," ").split(/\s+/).filter(Boolean)}
+function echoOf(tx,ref){
+  if(!ref)return false;
+  var tw=wordsOf(tx);if(!tw.length)return true;
+  if(tw.length<=3&&/^(?:yes|yeah|yep|sure|no|cancel|send it|yes send it|never ?mind|stop|wait|quiet)\b/i.test(tx))return false;
+  var rw={};wordsOf(ref).forEach(function(w){rw[w]=1});
+  return tw.filter(function(w){return rw[w]}).length/tw.length>=0.6;
+}
 function hear(tx){
+  if(Date.now()-lastSpoken.end<3500&&echoOf(tx,lastSpoken.text))return;
   var m=tx.match(/^(.*?)\b(?:hey\s+|ok\s+|okay\s+)?friday\b[,.!?\s]*(.*)$/i),cmd;
   if(m){
     cmd=(m[2]||"").trim()||(m[1]||"").replace(/\b(hey|ok|okay)\s*$/i,"").trim();
@@ -1028,6 +1039,10 @@ function buildRec(){
     for(var i=e.resultIndex;i<e.results.length;i++){
       var r=e.results[i],tx=r[0].transcript.trim();
       if(!tx)continue;
+      if(cur){
+        if(echoOf(tx,cur.text))continue;
+        if(tx.split(/\s+/).length>=2||/^(?:stop|wait|quiet|friday)\b/i.test(tx)){lastSpoken={text:cur.text,end:Date.now()};cur=null;awakeUntil=Date.now()+8000;silence();set("listening")}
+      }
       if(!r.isFinal){if(awake()||/\bfriday\b/i.test(tx)){out.style.opacity=.55;out.textContent=tx}continue}
       hear(tx);
     }
